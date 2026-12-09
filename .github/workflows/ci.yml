@@ -182,6 +182,7 @@ jobs:
       - name: Smoke test - forbidden environment override is rejected precisely (AUD-013)
         run: |
           set -uo pipefail
+          set +e # the container is expected to fail; capture its exit code instead of aborting
           docker run --rm --network none -e QH_LIVE_TRADING_ENABLED=true quantum-hedge-aibot:ci \
             >"$RUNNER_TEMP/neg.out" 2>"$RUNNER_TEMP/neg.err"
           code=$?
