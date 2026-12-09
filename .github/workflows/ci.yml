@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "stage/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.11.32"
+  PYTHON_VERSION: "3.12"
+  QH_ENVIRONMENT: ci
+
+jobs:
+  quality:
+    name: Lint, types, tests, config & security checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: Install Python ${{ env.PYTHON_VERSION }}
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Verify lockfile is up to date
+        run: uv lock --check
+
+      - name: Reproducible install from uv.lock
+        run: uv sync --locked
+
+      - name: Ruff lint
+        run: uv run ruff check . --output-format=github
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Mypy (strict)
+        run: uv run mypy
+
+      - name: Pytest with coverage
+        run: >
+          uv run pytest
+          --cov --cov-report=term-missing --cov-report=xml
+          --junitxml=pytest-report.xml
+
+      - name: Configuration validation
+        run: uv run quantum-hedge validate-config
+
+      - name: Security restrictions (dedicated run)
+        run: uv run pytest tests/security -q
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            coverage.xml
+            pytest-report.xml
+          if-no-files-found: warn
+
+  docker:
+    name: Docker build and smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker build --pull -t quantum-hedge-aibot:ci .
+
+      - name: Smoke test - configuration validates in RESEARCH_ONLY mode
+        run: |
+          set -euo pipefail
+          output="$(docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true quantum-hedge-aibot:ci)"
+          echo "$output"
+          echo "$output" | python3 -c '
+          import json, sys
+          s = json.load(sys.stdin)
+          assert s["status"] == "OK", s
+          assert s["mode"] == "RESEARCH_ONLY", s
+          assert s["execution_available"] is False, s
+          for flag in ("live_trading_enabled", "order_submission_enabled",
+                       "broker_trading_enabled", "real_money_enabled"):
+              assert s[flag] is False, flag
+          assert len(s["strategies"]) == 5, s
+          print("smoke test passed")
+          '
+
+      - name: Smoke test - container runs as non-root
+        run: |
+          set -euo pipefail
+          uid="$(docker run --rm --entrypoint id quantum-hedge-aibot:ci -u)"
+          test "$uid" = "10001"
+
+      - name: Smoke test - forbidden environment override is rejected
+        run: |
+          set -euo pipefail
+          if docker run --rm --network none -e QH_LIVE_TRADING_ENABLED=true quantum-hedge-aibot:ci; then
+            echo "expected failure when QH_LIVE_TRADING_ENABLED is set" >&2
+            exit 1
+          fi

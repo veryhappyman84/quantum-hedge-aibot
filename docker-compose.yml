@@ -1,0 +1,27 @@
+# QUANTUM HEDGE AI - local development environment (RESEARCH_ONLY).
+# Usage:
+#   docker compose build
+#   docker compose run --rm research            # validate configuration
+#   docker compose run --rm research --version
+#
+# Hardening: no network, read-only root filesystem, all capabilities dropped,
+# non-root user (set in the image), no published ports.
+
+services:
+  research:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: quantum-hedge-aibot:dev
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    environment:
+      QH_ENVIRONMENT: container
+      QH_CONFIG_DIR: /app/config
+      QH_LOG_LEVEL: INFO
+    volumes:
+      - ./config:/app/config:ro
+    command: ["validate-config"]

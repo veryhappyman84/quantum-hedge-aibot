@@ -1,0 +1,22 @@
+# Independent virtual risk engine. Source: Technical Specification v1.0, section 11.
+# Percent-suffixed values are percentage points (0.25 means 0.25 %).
+# Provisional research parameters - not validated investment policy.
+config_version: "0.1.0"
+initial_nav: 500000
+currency: USD
+standard_trade_risk_pct: 0.25
+maximum_trade_risk_pct: 0.50
+daily_soft_stop_pct: 0.75
+daily_hard_stop_pct: 1.00
+weekly_loss_limit_pct: 2.00
+monthly_loss_limit_pct: 4.00
+correlated_group_risk_pct: 1.50
+total_open_risk_pct: 3.00
+maximum_drawdown_pct: 10.00
+minimum_liquidity_reserve_pct: 30
+maximum_gross_exposure_pct: 150
+maximum_margin_utilization_pct: 35
+maximum_single_issuer_exposure_pct: 10
+maximum_sector_gross_exposure_pct: 30
+var_confidence: 0.95
+expected_shortfall_confidence: 0.975

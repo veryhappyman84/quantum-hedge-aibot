@@ -1,0 +1,23 @@
+# Keep the build context minimal and secret-free.
+.git
+.github
+.venv
+**/__pycache__
+**/*.pyc
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.hypothesis
+.coverage*
+htmlcov
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+data/
+dashboard/
+docs/
+tests/
+scripts/
