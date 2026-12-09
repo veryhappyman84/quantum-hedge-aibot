@@ -134,23 +134,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # TEMPORARY (Stage 00.1, AUD-008): read the real base image digest from the official
-      # registry. Remove this step once the digest is pinned in the Dockerfile.
-      - name: "TEMPORARY - resolve base image digest from Docker Hub"
-        run: |
-          set -euo pipefail
-          image="python:3.12-slim-bookworm"
-          echo "== index"
-          docker buildx imagetools inspect "$image"
-          index_digest="$(docker buildx imagetools inspect "$image" --format '{{json .Manifest}}' \
-            | python3 -c 'import json,sys; print(json.load(sys.stdin)["digest"])')"
-          echo "INDEX_DIGEST=${index_digest}"
-          docker pull --platform linux/amd64 "docker.io/library/python@${index_digest}"
-          docker run --rm --platform linux/amd64 "docker.io/library/python@${index_digest}" \
-            python -c 'import platform, sys; print("PYTHON", sys.version.split()[0], "ARCH", platform.machine())'
-          docker run --rm --platform linux/amd64 "docker.io/library/python@${index_digest}" \
-            sh -c '. /etc/os-release; echo "OS ${PRETTY_NAME}"; dpkg --print-architecture'
-
       - name: Build image
         run: docker build --pull -t quantum-hedge-aibot:ci .
 
@@ -177,7 +160,7 @@ jobs:
         run: |
           set -euo pipefail
           docker run --rm --network none --entrypoint python quantum-hedge-aibot:ci -c \
-            'import os, sys; assert sys.version_info[:2] == (3, 12), sys.version; assert os.getuid() == 10001, os.getuid(); print("python", sys.version.split()[0], "uid", os.getuid())'
+            'import os, platform, sys; assert sys.version_info[:2] == (3, 12), sys.version; assert os.getuid() == 10001, os.getuid(); assert platform.machine() == "x86_64"; print("python", sys.version.split()[0], "uid", os.getuid(), platform.machine())'
 
       - name: Smoke test - forbidden environment override is rejected precisely (AUD-013)
         run: |

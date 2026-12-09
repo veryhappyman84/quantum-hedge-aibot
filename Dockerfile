@@ -2,9 +2,10 @@
 # Multi-stage build: dependencies are installed strictly from uv.lock.
 # The image exposes no ports and contains no execution or broker components.
 
-# AUD-008: base image is pinned by digest in a follow-up commit, once the real
-# digest has been read from the official registry by CI (never invented).
-ARG PYTHON_IMAGE=python:3.12-slim-bookworm
+# AUD-008: base image pinned by the multi-arch index digest read from Docker Hub by
+# CI (run 48428925250, 2026-12-09). Verified for linux/amd64: Python 3.12.16,
+# x86_64, Debian GNU/Linux 12 (bookworm). Update the tag and digest together.
+ARG PYTHON_IMAGE=python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 
 # --------------------------------------------------------------------- build
 FROM ${PYTHON_IMAGE} AS build

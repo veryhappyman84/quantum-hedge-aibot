@@ -88,3 +88,21 @@ def test_no_scanner_result_suppression(repo_root: Path) -> None:
     workflow = (repo_root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     for forbidden in ("--ignore-vuln", "continue-on-error: true", "|| true", "--exit-code 0"):
         assert forbidden not in workflow
+
+
+def test_docker_base_image_pinned_by_digest(repo_root: Path) -> None:
+    """AUD-008: every base image reference carries an immutable sha256 digest."""
+    dockerfile = (repo_root / "Dockerfile").read_text(encoding="utf-8")
+    image_arg = re.search(r"^ARG PYTHON_IMAGE=(\S+)$", dockerfile, re.MULTILINE)
+    assert image_arg is not None
+    assert re.fullmatch(r"python:3\.12-slim-bookworm@sha256:[0-9a-f]{64}", image_arg.group(1))
+    for line in dockerfile.splitlines():
+        if line.startswith("FROM "):
+            ref = line.split()[1]
+            assert ref == "${PYTHON_IMAGE}" or "@sha256:" in ref, line
+
+
+def test_temporary_digest_step_removed(repo_root: Path) -> None:
+    workflow = (repo_root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "TEMPORARY" not in workflow
+    assert "imagetools inspect" not in workflow
