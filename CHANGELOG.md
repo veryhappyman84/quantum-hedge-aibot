@@ -5,6 +5,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Stage 00 acceptance report and OPEN_ISSUES updated with actual GitHub Actions results (CI, Docker build, smoke tests passed); OI-012 and OI-013 resolved.
+
 ## [0.1.0] — Stage 00: Project Initialization (pending owner acceptance)
 
 ### Added

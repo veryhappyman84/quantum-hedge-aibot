@@ -8,15 +8,16 @@
 | Date | 2026-12-09 |
 | Repository | `veryhappyman84/quantum-hedge-aibot` (public, default branch `main`) |
 | Branch | `stage/00-initialization` |
-| Commit | Recorded in the Pull Request and in the follow-up report update (a commit cannot contain its own hash) |
-| Pull Request | **PENDING** — see OI-012 (repository had no `main` branch) |
-| Overall status | **CONDITIONALLY COMPLETE — PENDING_CI** (ST00-016/017/018 not yet verified) |
+| Commit | Implementation: `50814f8c9eae837e202d5e50eb937fb7dfd87678`; empty root commit on `main`: `0c91a9b` (approved by owner); this report update follows in a `docs(stage-00)` commit |
+| Pull Request | https://github.com/veryhappyman84/quantum-hedge-aibot/pull/1 (open, not merged) |
+| Overall status | **COMPLETE — all 18 acceptance criteria PASSED; awaiting owner acceptance** |
 
 ## 1. Repository inspection
 
 * Remote: `https://github.com/veryhappyman84/quantum-hedge-aibot`; push/admin permission confirmed.
 * State at start: **empty repository** — no commits, no branches; GitHub reports default branch `main`.
 * Nothing was overwritten; no history existed. No new repository was created.
+* With owner approval, an empty root commit (`chore: initialize repository`, no files) was pushed to `main` so the PR has a base branch.
 
 ## 2. Files created
 
@@ -91,9 +92,21 @@ false`, `require_bid_ask: true`) are locked in the schema.
 | `uv run pytest tests/security` | PASSED — 16 passed |
 | `uv run quantum-hedge validate-config` | PASSED — `status: OK`, `mode: RESEARCH_ONLY`, all execution flags `false`, `execution_available: false` |
 | `docker compose config --quiet` | PASSED — compose file valid |
-| `docker build` | **NOT_RUN locally** — Docker Hub blocked by session network policy (OI-013) → **PENDING_CI** |
-| Docker smoke test | **NOT_RUN locally** → **PENDING_CI** (assertion script dry-run against local CLI output passed) |
-| GitHub Actions CI | **PENDING_CI** — workflow not yet executed (branch not pushed, OI-012) |
+| `docker build` (local) | NOT_RUN — Docker Hub blocked by the development session's network policy |
+| Docker smoke test (local) | NOT_RUN locally (assertion script dry-run against local CLI output passed) |
+
+### GitHub Actions (commit `50814f8`)
+
+| Run | Event | Result |
+|---|---|---|
+| [48419572565](https://github.com/veryhappyman84/quantum-hedge-aibot/actions/runs/48419572565) | push | **success** |
+| [48419625819](https://github.com/veryhappyman84/quantum-hedge-aibot/actions/runs/48419625819) | pull_request | **success** |
+
+Every step succeeded in both runs: lockfile check, `uv sync --locked`, Ruff lint, Ruff
+format (81 files), mypy strict (62 files), pytest **327 passed** with **99.80 %** coverage,
+configuration validation, security tests (16 passed), Docker image build, smoke test
+(RESEARCH_ONLY, all execution flags false, 5 strategies), non-root UID 10001 check, and
+rejection of `QH_LIVE_TRADING_ENABLED=true` (container exited with `status: ERROR`).
 
 Configuration fingerprint: `60ae5c40a2e2aff69f63f69dd40b54600e3cf3f52afabcc416aa3a5f635bf5aa`.
 
@@ -116,9 +129,9 @@ Configuration fingerprint: `60ae5c40a2e2aff69f63f69dd40b54600e3cf3f52afabcc416aa
 | ST00-013 | Dependencies reproducible | 3 tests + `uv lock --check` + `uv sync --locked` | PASSED |
 | ST00-014 | Required modules import | 30 tests | PASSED |
 | ST00-015 | No real order interfaces | 5 tests (AST identifiers, imports, lockfile, API surface) | PASSED |
-| ST00-016 | CI passes | workflow created; not yet run | **PENDING_CI** |
-| ST00-017 | Docker image builds | Dockerfile created; local build blocked | **PENDING_CI** |
-| ST00-018 | Docker smoke test passes | smoke steps in CI | **PENDING_CI** |
+| ST00-016 | CI passes | GitHub Actions runs 48419572565 and 48419625819 | PASSED |
+| ST00-017 | Docker image builds | CI job `docker`, step *Build image* | PASSED (CI) |
+| ST00-018 | Docker smoke test passes | CI job `docker`, three smoke steps | PASSED (CI) |
 
 ## 7. Security validation
 
@@ -137,7 +150,7 @@ Configuration fingerprint: `60ae5c40a2e2aff69f63f69dd40b54600e3cf3f52afabcc416aa
 
 ## 8. Known limitations
 
-* Docker build/smoke and CI not yet executed (PENDING_CI).
+* Docker is verified in CI only; it could not be built inside the development session.
 * Secret scan is pattern-based (OI-015); actions/images pinned by tag (OI-014).
 * Audit trail not yet implemented although required by config (OI-016).
 * All universe symbols and futures roots are UNVERIFIED seeds.
@@ -146,13 +159,13 @@ Configuration fingerprint: `60ae5c40a2e2aff69f63f69dd40b54600e3cf3f52afabcc416aa
 ## 9. Open issues
 
 See `OPEN_ISSUES.md`: OI-001…OI-011 from the specification; OI-012…OI-020 raised in
-Stage 00. Blocking Stage 00 closure: **OI-012** (base branch for PR) and **OI-013** (Docker verification via CI).
+Stage 00. OI-012 and OI-013 are resolved; no open issue blocks Stage 00 closure.
 
 ## 10. Stage 00 acceptance status
 
-**CONDITIONALLY COMPLETE — PENDING_CI.** ST00-001…015 passed locally with real results.
-ST00-016…018 will be updated with the actual GitHub Actions outcome after the branch is
-pushed. Merge to `main` only after owner confirmation.
+**COMPLETE — 18/18 acceptance criteria PASSED** (ST00-001…015 locally and in CI;
+ST00-016…018 in GitHub Actions). PR #1 is open and **not merged**; merge to `main`
+only after owner confirmation. Stage 01 will not start without owner approval.
 
 ## 11. Proposed plan — Stage 01 (Market Data Foundation)
 

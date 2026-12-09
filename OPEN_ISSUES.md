@@ -25,8 +25,8 @@ Severity: **BLOCKER** (blocks the named stage), **HIGH**, **MEDIUM**, **LOW**.
 
 | ID | Issue | Needed by | Severity | Status / proposal |
 |---|---|---|---|---|
-| OI-012 | GitHub repository `veryhappyman84/quantum-hedge-aibot` was **empty** (no commits, no branches). A Pull Request needs an existing base branch `main`. | Stage 00 PR | BLOCKER | Awaiting owner decision on how `main` is initialised (see acceptance report). |
-| OI-013 | Docker image build and container smoke test could not run locally: this session's network policy blocks Docker Hub (`registry-1.docker.io`). | Stage 00 acceptance | HIGH | `PENDING_CI` — verified by the `docker` job in GitHub Actions. |
+| OI-012 | GitHub repository `veryhappyman84/quantum-hedge-aibot` was **empty** (no commits, no branches). A Pull Request needs an existing base branch `main`. | Stage 00 PR | — | **RESOLVED** — owner approved an empty root commit on `main`; PR #1 opened. |
+| OI-013 | Docker image build and container smoke test could not run locally: this session's network policy blocks Docker Hub (`registry-1.docker.io`). | Stage 00 acceptance | — | **RESOLVED** — Docker build and smoke tests passed in GitHub Actions (runs 48419572565, 48419625819). Local builds remain unavailable in this dev environment. |
 | OI-014 | Supply-chain pinning: GitHub Actions referenced by major tag (`@v4`, `@v6`), base image by tag (`python:3.12-slim-bookworm`), not by commit SHA / digest. | Stage 01 | MEDIUM | Propose pinning to SHAs/digests plus Dependabot. |
 | OI-015 | Secret scanning relies on a pattern-based pytest check; no dedicated scanner (e.g. gitleaks) or GitHub secret scanning confirmation yet. | Stage 01 | MEDIUM | Propose adding gitleaks to CI and enabling GitHub secret scanning / push protection. |
 | OI-016 | `security.audit_logging: true` is enforced in config, but the audit trail itself (SYS-017) is not implemented yet. | Stage 01 | MEDIUM | Implement in `monitoring/` with storage. |

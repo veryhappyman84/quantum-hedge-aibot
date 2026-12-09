@@ -13,7 +13,7 @@ listed futures and spot benchmarks.
 
 | Stage | Scope | Status |
 |---|---|---|
-| 00 | Project initialization | Implemented — awaiting owner acceptance |
+| 00 | Project initialization | Implemented, CI green — awaiting owner acceptance |
 | 01–12 | See [ROADMAP.md](ROADMAP.md) | Not started |
 
 No strategy logic, market data adapters or calculations exist yet.
