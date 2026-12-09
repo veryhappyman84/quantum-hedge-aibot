@@ -50,14 +50,16 @@ Strategies are independent and never import each other.
 config/
   system.yaml  universe.yaml  risk.yaml  providers.yaml  backtesting.yaml  ranking.yaml
   strategies/s01..s05_*.yaml
-        │  StrictSafeLoader (no duplicate keys, true/false only, mapping root)
+        │  single bounded read per file → immutable byte snapshot (no symlinks/traversal)
+        │  StrictSafeLoader (no duplicate keys, true/false only, no tags/anchors/aliases/
+        │  merge keys, plain string keys, depth ≤ 16, mapping root)
         ▼
-  per-file Pydantic schema (extra=forbid, strict, frozen)
+  per-file Pydantic schema (extra=forbid, strict, frozen; tuples / FrozenDict = deep immutability)
         ▼
   cross-file validation (single config_version, NAV consistency,
   embargo ≥ holding horizon, S04 roots ⊆ universe, ranking ⊆ registry)
         ▼
-  assert_research_only()  →  ConfigBundle (+ SHA-256 fingerprint)
+  assert_research_only()  →  ConfigBundle (+ SHA-256 fingerprint of the same snapshot bytes)
 ```
 
 The loader also rejects missing files and **unexpected** YAML files in `config/`, so a
@@ -68,21 +70,34 @@ stray override file cannot be silently ignored or picked up.
 1. **Schema**: `mode` is `Literal["RESEARCH_ONLY"]`; execution/real-money flags are
    `DisabledFlag` (only `false` validates); safeguards are `RequiredFlag`.
 2. **YAML**: `yes`/`on`/`True` are not booleans, so they cannot flip a flag;
-   duplicate keys cannot override a flag.
+   duplicate keys, explicit tags (`!!bool yes`), anchors/aliases and merge keys cannot
+   override or smuggle a value.
 3. **Environment**: only `QH_CONFIG_DIR`, `QH_ENVIRONMENT`, `QH_LOG_LEVEL` are
-   accepted; any other `QH_*` variable aborts startup.
+   accepted (one snapshot, case-insensitive, case duplicates rejected); any other
+   `QH_*` variable aborts startup.
 4. **Runtime guard**: `assert_research_only()` re-checks the invariants and catches
    objects built with `model_construct`/`model_copy` that bypass validation.
 5. **Code absence**: there is no execution code; `EXECUTION_CAPABILITIES` is empty.
-   Security tests scan the AST of `src/` for order/broker identifiers and broker or
-   network imports, and the lockfile for broker SDKs.
+   Security tests scan the AST of `src/` for order/broker identifiers, broker, network,
+   process-execution and dynamic-loading imports/calls, and the lockfile for broker SDKs.
+   A runtime CPython audit-hook probe fails on any network or process activity during
+   import and configuration validation.
 6. **Container**: no network, read-only root filesystem, non-root user, no ports.
 
 ## Data provenance
 
 `DatasetProvenance` (data type, source, dataset id, SHA-256 hash, UTC creation time,
-label) is mandatory. `authorize_dataset_use()` allows `SYNTHETIC_FIXTURE` data only in
-the `TEST` run context and refuses it everywhere else.
+label) is mandatory. `authorize_dataset_use()` first verifies the SHA-256 of the actual
+bytes, then derives the run context from validated runtime settings (only
+`QH_ENVIRONMENT=test` is `TEST`) and allows `SYNTHETIC_FIXTURE` data only there.
+Enforcement at ingestion/storage boundaries is a Stage 01 gate (OI-021).
+
+## Supply chain
+
+Actions pinned to full commit SHAs; base image pinned by registry-verified digest;
+exact build-backend and build-constraint pins; hash-pinned uv bootstrap; `uv.lock`
+with hashes; CI runs pip-audit (prod + dev) and checksum-verified Gitleaks over the
+full Git history.
 
 ## Time
 

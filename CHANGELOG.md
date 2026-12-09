@@ -5,6 +5,29 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security — Stage 00.1 independent audit remediation (AUD-001…AUD-014)
+- Deeply immutable validated configuration (`FrozenList`, `FrozenMap`/`FrozenDict`).
+- Single-read byte snapshot: the same bytes are validated and fingerprinted; symlinks,
+  path traversal and unreadable files fail closed.
+- YAML: explicit tags, anchors, aliases, merge keys, non-plain keys rejected; nesting
+  depth and actual byte size bounded.
+- Runtime settings constructed from one environment snapshot; case-only duplicates rejected.
+- Ranking profiles validated by exact identifier against approved/pending sets and the registry.
+- Dataset hashes verified against actual bytes; run context derived from runtime settings.
+- GitHub Actions pinned to full commit SHAs; Docker base image pinned by verified digest
+  `sha256:44cf1793…8c64`; exact build-backend and build-constraint pins; hash-pinned uv bootstrap.
+- CI: pip-audit 2.10.1 (prod + dev) and checksum-verified Gitleaks 8.30.1 (full history + files).
+- Security tests: dynamic import / process-execution detection and a runtime audit-hook probe.
+- Precise negative Docker smoke test (exit code, structured error, no stdout).
+- Embargo cross-check generic over declared holding horizons.
+- Tests: 327 → 469. Report: `docs/STAGE_00_1_AUDIT_REMEDIATION.md`.
+
+### Changed
+- Container fields of validated config models are now tuples / read-only mappings
+  (values unchanged).
+- `authorize_dataset_use(provenance, payload, *, runtime, policy)` replaces the
+  caller-supplied `context` parameter.
+
 ### Changed
 - Stage 00 acceptance report and OPEN_ISSUES updated with actual GitHub Actions results (CI, Docker build, smoke tests passed); OI-012 and OI-013 resolved.
 

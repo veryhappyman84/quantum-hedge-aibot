@@ -27,10 +27,21 @@ Severity: **BLOCKER** (blocks the named stage), **HIGH**, **MEDIUM**, **LOW**.
 |---|---|---|---|---|
 | OI-012 | GitHub repository `veryhappyman84/quantum-hedge-aibot` was **empty** (no commits, no branches). A Pull Request needs an existing base branch `main`. | Stage 00 PR | — | **RESOLVED** — owner approved an empty root commit on `main`; PR #1 opened. |
 | OI-013 | Docker image build and container smoke test could not run locally: this session's network policy blocks Docker Hub (`registry-1.docker.io`). | Stage 00 acceptance | — | **RESOLVED** — Docker build and smoke tests passed in GitHub Actions (runs 48419572565, 48419625819). Local builds remain unavailable in this dev environment. |
-| OI-014 | Supply-chain pinning: GitHub Actions referenced by major tag (`@v4`, `@v6`), base image by tag (`python:3.12-slim-bookworm`), not by commit SHA / digest. | Stage 01 | MEDIUM | Propose pinning to SHAs/digests plus Dependabot. |
-| OI-015 | Secret scanning relies on a pattern-based pytest check; no dedicated scanner (e.g. gitleaks) or GitHub secret scanning confirmation yet. | Stage 01 | MEDIUM | Propose adding gitleaks to CI and enabling GitHub secret scanning / push protection. |
+| OI-014 | Supply-chain pinning of actions and base image. | Stage 00.1 | — | **RESOLVED** (AUD-007/008) — actions pinned to full SHAs, base image pinned by verified digest. |
+| OI-015 | Dedicated secret scanning. | Stage 00.1 | — | **RESOLVED** (AUD-011) — checksum-verified Gitleaks over full history and files. Enabling GitHub secret scanning / push protection remains an owner setting. |
 | OI-016 | `security.audit_logging: true` is enforced in config, but the audit trail itself (SYS-017) is not implemented yet. | Stage 01 | MEDIUM | Implement in `monitoring/` with storage. |
 | OI-017 | S01 universe filters from spec section 5 (min price $10, market cap $2bn, ADV $20m, history 756 sessions) are not in the spec's S01 YAML block and therefore not in `s01_equity_pairs.yaml`. | Stage 03 | MEDIUM | Add as schema fields with owner approval (no silent parameter addition in Stage 00). |
 | OI-018 | Repository visibility is **public** while `pyproject.toml` declares a proprietary licence and no LICENSE file exists. | Stage 01 | MEDIUM | Owner to choose: make repository private, or choose a licence. |
 | OI-019 | Treasury futures contract metadata (CTD, DV01, conversion factors) source not identified. | Stage 06 | HIGH | Part of OI-001 provider selection. |
 | OI-020 | Provider schema locks `enabled: false` for every provider in Stage 00; enabling a read-only provider in Stage 01 requires an approved schema change. | Stage 01 | LOW | Intentional fail-closed design; revisit with OI-001. |
+
+## Raised during Stage 00.1 (audit remediation)
+
+| ID | Issue | Needed by | Severity | Status / proposal |
+|---|---|---|---|---|
+| OI-021 | AUD-006 residual: provenance must be enforced at ingestion and storage boundaries (hash at write, verify at read, source allow-list, no substitution path). | **Before any Stage 01 ingestion** | HIGH | Mandatory Stage 01 gate. Primitives exist (`verify_dataset_bytes`, settings-derived run context). |
+| OI-022 | Pinned base image and actions do not receive upstream security updates automatically. | Stage 01 | MEDIUM | Propose Dependabot (actions, docker, uv) and a documented re-pin procedure with CI digest verification. |
+| OI-023 | AUD-012 residual: static scan is a finite list, not a sandbox; runtime audit-hook probe covers import and config-validation paths only. | Ongoing | MEDIUM | Extend the runtime probe to each new entry point (ingestion, API) as stages add them. |
+| OI-024 | AUD-014 residual: holding horizons for S02, S04, S05 are not defined in the approved spec; the embargo check covers them automatically once declared. | Stages 04, 06, 07 | MEDIUM | Owner to approve horizons with each strategy specification. |
+| OI-025 | Docker smoke tests run on linux/amd64 only. | Stage 01 | LOW | Add an arm64 smoke job if arm64 deployment is planned. |
+| OI-026 | `test_unreadable_file_fails_closed` is skipped when tests run as root (development container); it runs in CI as a non-root user. | — | LOW | Accepted; documented. |

@@ -13,7 +13,7 @@ listed futures and spot benchmarks.
 
 | Stage | Scope | Status |
 |---|---|---|
-| 00 | Project initialization | Implemented, CI green — awaiting owner acceptance |
+| 00 / 00.1 | Project initialization + audit remediation | Implemented, CI green — awaiting independent re-audit |
 | 01–12 | See [ROADMAP.md](ROADMAP.md) | Not started |
 
 No strategy logic, market data adapters or calculations exist yet.
@@ -66,7 +66,9 @@ dashboard/ scripts/ data/   placeholders for later stages (data/ is git-ignored)
   (AST-based security tests).
 * Unknown configuration keys, unknown configuration files and unknown `QH_*`
   environment variables are rejected.
-* YAML booleans are restricted to `true`/`false`; duplicate keys are rejected.
+* YAML booleans are restricted to `true`/`false`; duplicate keys, explicit tags, anchors,
+  aliases and merge keys are rejected.
+* Validated configuration is deeply immutable and fingerprinted from the exact bytes validated.
 * Synthetic data is accepted only as labelled test fixtures in the `TEST` context.
 
 Details: [docs/architecture/overview.md](docs/architecture/overview.md) and
