@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import model_validator
 
 from quantum_hedge.configuration.common import VersionedConfig, check_unique
+from quantum_hedge.core.immutable import FrozenList
 from quantum_hedge.core.models import DisabledFlag, NonEmptyStr, Slug, StrictModel
 
 ProviderCategory = Literal[
@@ -19,7 +20,7 @@ ProviderCategory = Literal[
 class ProviderCandidate(StrictModel):
     provider_id: Slug
     display_name: NonEmptyStr
-    categories: list[ProviderCategory]
+    categories: FrozenList[ProviderCategory]
     status: Literal["CANDIDATE_NOT_SELECTED"]
     access: Literal["READ_ONLY"]
     enabled: DisabledFlag
@@ -31,7 +32,7 @@ class ProvidersConfig(VersionedConfig):
     allow_paid_providers: DisabledFlag
     allow_broker_trading_api: DisabledFlag
     allow_silent_synthetic_substitution: DisabledFlag
-    candidates: list[ProviderCandidate]
+    candidates: FrozenList[ProviderCandidate]
 
     @model_validator(mode="after")
     def _unique_ids(self) -> "ProvidersConfig":

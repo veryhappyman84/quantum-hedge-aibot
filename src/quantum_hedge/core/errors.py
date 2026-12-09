@@ -19,3 +19,7 @@ class SyntheticDataViolationError(QuantumHedgeError):
 
 class RegistryError(QuantumHedgeError):
     """Strategy registry is inconsistent (duplicate or unknown identifiers)."""
+
+
+class DatasetIntegrityError(QuantumHedgeError):
+    """Dataset bytes do not match their provenance record, or provenance is invalid."""

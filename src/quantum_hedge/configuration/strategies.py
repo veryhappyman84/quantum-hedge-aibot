@@ -4,6 +4,8 @@ These are parameter schemas only. All thresholds are provisional research
 hypotheses (spec section 1) and no strategy logic exists in Stage 00.
 """
 
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints, model_validator
@@ -22,6 +24,7 @@ from quantum_hedge.configuration.common import (
     check_window_list,
     check_z_thresholds,
 )
+from quantum_hedge.core.immutable import FrozenList, TupleInput
 from quantum_hedge.core.models import DisabledFlag, RequiredFlag, ResearchMode, StrictModel, Symbol
 
 
@@ -38,16 +41,16 @@ class S01EquityPairsConfig(StrategyConfigBase):
     formation_sessions: PositiveInt
     minimum_observations: PositiveInt
     refit_sessions: PositiveInt
-    correlation_windows: list[int]
+    correlation_windows: FrozenList[int]
     min_correlation_60d: UnitFloat
     min_correlation_120d: UnitFloat
     cointegration: Literal["engle_granger"]
     max_pvalue: OpenUnitFloat
     max_fdr_qvalue: OpenUnitFloat
     hedge_method: Literal["OLS"]
-    alternative_hedge_methods: list[Literal["rolling_ols", "kalman_filter"]]
+    alternative_hedge_methods: FrozenList[Literal["rolling_ols", "kalman_filter"]]
     max_relative_beta_instability: PositiveFloat
-    half_life_range: Annotated[list[float], Field(min_length=2, max_length=2)]
+    half_life_range: Annotated[tuple[float, float], TupleInput]
     zscore_window: PositiveInt
     watch_z: PositiveFloat
     entry_z: PositiveFloat
@@ -61,7 +64,7 @@ class S01EquityPairsConfig(StrategyConfigBase):
     @model_validator(mode="after")
     def _consistent(self) -> "S01EquityPairsConfig":
         check_window_list(self.correlation_windows, where="S01 correlation_windows")
-        check_unique(list(self.alternative_hedge_methods), where="S01 alternative_hedge_methods")
+        check_unique(self.alternative_hedge_methods, where="S01 alternative_hedge_methods")
         check_z_thresholds(
             exit_z=self.exit_z,
             watch_z=self.watch_z,
@@ -97,7 +100,7 @@ class S02MeanReversion(StrictModel):
 
 
 class S02Momentum(StrictModel):
-    lookbacks: list[int]
+    lookbacks: FrozenList[int]
     skip_recent_sessions: NonNegativeInt
     minimum_percentile: UnitFloat
 
@@ -113,7 +116,7 @@ class S02Momentum(StrictModel):
 class S02SpyVersusConfig(StrategyConfigBase):
     strategy_id: Literal["S02"]
     benchmark: Literal["SPY"]
-    beta_windows: list[int]
+    beta_windows: FrozenList[int]
     primary_window: PositiveInt
     min_r_squared: OpenUnitFloat
     max_beta_instability: PositiveFloat
@@ -180,7 +183,7 @@ ContractSlot = Annotated[str, StringConstraints(pattern=r"^M([1-9]|1[0-2])$")]
 
 
 class S04Intermarket(StrictModel):
-    pairs: list[Pair]
+    pairs: FrozenList[Pair]
     formation_sessions: PositiveInt
     correlation_window: PositiveInt
     min_correlation: UnitFloat
@@ -200,8 +203,8 @@ class S04Intermarket(StrictModel):
 
 
 class S04Calendar(StrictModel):
-    roots: list[Symbol]
-    contract_pairs: list[Annotated[list[ContractSlot], Field(min_length=2, max_length=2)]]
+    roots: FrozenList[Symbol]
+    contract_pairs: FrozenList[Annotated[tuple[ContractSlot, ContractSlot], TupleInput]]
     minimum_seasonal_years: PositiveInt
     preferred_seasonal_years: PositiveInt
 
@@ -220,7 +223,7 @@ class S04Calendar(StrictModel):
 
 
 class S04Treasury(StrictModel):
-    pairs: list[Pair]
+    pairs: FrozenList[Pair]
 
     @model_validator(mode="after")
     def _consistent(self) -> "S04Treasury":
@@ -259,7 +262,7 @@ class S04FuturesSpreadsConfig(StrategyConfigBase):
 
 class S05SpotFuturesBasisConfig(StrategyConfigBase):
     strategy_id: Literal["S05"]
-    models: list[Literal["equity_index_carry", "commodity_carry", "fx_carry", "crypto_basis"]]
+    models: FrozenList[Literal["equity_index_carry", "commodity_carry", "fx_carry", "crypto_basis"]]
     max_quote_skew_seconds: PositiveFloat
     max_quote_age_seconds: PositiveFloat
     min_days_to_expiry: PositiveInt
@@ -276,7 +279,7 @@ class S05SpotFuturesBasisConfig(StrategyConfigBase):
 
     @model_validator(mode="after")
     def _consistent(self) -> "S05SpotFuturesBasisConfig":
-        check_unique(list(self.models), where="S05 models")
+        check_unique(self.models, where="S05 models")
         if not self.models:
             msg = "S05 requires at least one model"
             raise ValueError(msg)
@@ -297,10 +300,12 @@ StrategyConfig = (
     | S05SpotFuturesBasisConfig
 )
 
-STRATEGY_CONFIG_MODELS: dict[str, type[StrategyConfigBase]] = {
-    "S01": S01EquityPairsConfig,
-    "S02": S02SpyVersusConfig,
-    "S03": S03SectorNeutralConfig,
-    "S04": S04FuturesSpreadsConfig,
-    "S05": S05SpotFuturesBasisConfig,
-}
+STRATEGY_CONFIG_MODELS: Mapping[str, type[StrategyConfigBase]] = MappingProxyType(
+    {
+        "S01": S01EquityPairsConfig,
+        "S02": S02SpyVersusConfig,
+        "S03": S03SectorNeutralConfig,
+        "S04": S04FuturesSpreadsConfig,
+        "S05": S05SpotFuturesBasisConfig,
+    }
+)

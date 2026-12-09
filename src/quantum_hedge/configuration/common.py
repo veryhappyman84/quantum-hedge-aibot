@@ -1,10 +1,12 @@
 """Shared configuration types and validators."""
 
+from collections.abc import Sequence
 from itertools import pairwise
 from typing import Annotated
 
 from pydantic import Field
 
+from quantum_hedge.core.immutable import TupleInput
 from quantum_hedge.core.models import SemVer, StrictModel, Symbol
 
 PositiveInt = Annotated[int, Field(gt=0)]
@@ -18,7 +20,8 @@ UnitFloat = Annotated[float, Field(gt=0, le=1)]
 PercentPoints = Annotated[float, Field(gt=0, le=100)]
 """Percentage points: 0.25 means 0.25 %."""
 
-Pair = Annotated[list[Symbol], Field(min_length=2, max_length=2)]
+Pair = Annotated[tuple[Symbol, Symbol], TupleInput]
+"""An ordered pair of symbols, stored as an immutable 2-tuple."""
 
 
 class VersionedConfig(StrictModel):
@@ -27,7 +30,7 @@ class VersionedConfig(StrictModel):
     config_version: SemVer
 
 
-def check_distinct_pairs(pairs: list[list[str]], *, where: str) -> None:
+def check_distinct_pairs(pairs: Sequence[Sequence[str]], *, where: str) -> None:
     """Reject self-pairs and duplicate pairs (order-insensitive)."""
     seen: set[frozenset[str]] = set()
     for first, second in pairs:
@@ -41,7 +44,7 @@ def check_distinct_pairs(pairs: list[list[str]], *, where: str) -> None:
         seen.add(key)
 
 
-def check_unique(values: list[str], *, where: str) -> None:
+def check_unique(values: Sequence[str], *, where: str) -> None:
     """Reject duplicated entries in a list."""
     duplicates = sorted({v for v in values if values.count(v) > 1})
     if duplicates:
@@ -66,7 +69,7 @@ def check_z_thresholds(
         raise ValueError(msg)
 
 
-def check_window_list(windows: list[int], *, where: str) -> None:
+def check_window_list(windows: Sequence[int], *, where: str) -> None:
     """Windows must be positive, unique and strictly ascending."""
     if not windows:
         msg = f"{where}: at least one window is required"

@@ -8,6 +8,7 @@ other than describing and (from Stage 01) retrieving data.
 from typing import Literal, Protocol, runtime_checkable
 
 from quantum_hedge.configuration.common import NonNegativeFloat
+from quantum_hedge.core.immutable import FrozenList
 from quantum_hedge.core.models import RequiredFlag, Slug, StrictModel
 
 AssetClass = Literal["equity", "etf", "future", "index", "fx", "metal", "crypto", "rates", "macro"]
@@ -17,12 +18,12 @@ class ProviderCapabilities(StrictModel):
     """Self-declared capabilities of a read-only provider adapter."""
 
     provider_id: Slug
-    asset_classes: list[AssetClass]
+    asset_classes: FrozenList[AssetClass]
     supports_daily: bool
     supports_intraday: bool
     entitlement_verified: bool
     typical_latency_seconds: NonNegativeFloat | None
-    missing_fields: list[str]
+    missing_fields: FrozenList[str]
     read_only: RequiredFlag
 
 

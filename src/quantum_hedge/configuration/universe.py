@@ -14,6 +14,7 @@ from quantum_hedge.configuration.common import (
     check_distinct_pairs,
     check_unique,
 )
+from quantum_hedge.core.immutable import FrozenList, FrozenMap
 from quantum_hedge.core.models import StrictModel, Symbol
 
 SECTOR_NAMES: Final[frozenset[str]] = frozenset(
@@ -39,7 +40,7 @@ FuturesGroup = Literal[
 
 class SectorEntry(StrictModel):
     benchmark: Symbol
-    seed_pairs: list[Pair]
+    seed_pairs: FrozenList[Pair]
 
     @model_validator(mode="after")
     def _pairs_valid(self) -> "SectorEntry":
@@ -50,10 +51,10 @@ class SectorEntry(StrictModel):
 class UniverseConfig(VersionedConfig):
     verification_status: Literal["UNVERIFIED"]
     market_benchmark: Literal["SPY"]
-    sectors: dict[str, SectorEntry]
-    index_etfs: list[Symbol]
-    industry_etfs: list[Symbol]
-    futures_roots: dict[FuturesGroup, list[Symbol]]
+    sectors: FrozenMap[str, SectorEntry]
+    index_etfs: FrozenList[Symbol]
+    industry_etfs: FrozenList[Symbol]
+    futures_roots: FrozenMap[FuturesGroup, FrozenList[Symbol]]
 
     @model_validator(mode="after")
     def _consistent(self) -> "UniverseConfig":
@@ -67,7 +68,7 @@ class UniverseConfig(VersionedConfig):
             raise ValueError(msg)
         benchmarks = [s.benchmark for s in self.sectors.values()]
         check_unique(benchmarks, where="sector benchmarks")
-        etfs = benchmarks + self.index_etfs + self.industry_etfs
+        etfs = [*benchmarks, *self.index_etfs, *self.industry_etfs]
         check_unique(etfs, where="ETF universe")
         if self.market_benchmark in etfs:
             msg = "market benchmark SPY must not appear in the comparison ETF lists (self-pair)"

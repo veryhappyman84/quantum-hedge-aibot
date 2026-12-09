@@ -41,8 +41,8 @@ def test_s01_values(bundle: ConfigBundle) -> None:
     assert isinstance(s01, S01EquityPairsConfig)
     assert (s01.watch_z, s01.entry_z, s01.exit_z, s01.invalidation_z) == (1.5, 2.0, 0.5, 3.5)
     assert s01.max_holding_sessions == 20  # consolidated spec value
-    assert s01.half_life_range == [2, 30]
-    assert s01.correlation_windows == [20, 60, 120, 252]
+    assert s01.half_life_range == (2.0, 30.0)
+    assert s01.correlation_windows == (20, 60, 120, 252)
 
 
 def test_s02_values(bundle: ConfigBundle) -> None:
@@ -80,7 +80,7 @@ def test_backtesting_values(bundle: ConfigBundle) -> None:
     assert (bt.training_sessions, bt.validation_sessions, bt.test_sessions) == (504, 126, 63)
     assert bt.embargo_sessions == 20
     assert bt.random_seed == 42
-    assert bt.cost_stress_multipliers == [1, 2, 3, 5]
+    assert bt.cost_stress_multipliers == (1, 2, 3, 5)
 
 
 @pytest.mark.parametrize(
@@ -94,7 +94,7 @@ def test_backtesting_values(bundle: ConfigBundle) -> None:
     ],
 )
 def test_ranking_weights(bundle: ConfigBundle, profile: str, weights: list[int]) -> None:
-    assert bundle.ranking.profiles[profile] == weights
+    assert bundle.ranking.profiles[profile] == tuple(weights)
 
 
 def test_universe_counts(bundle: ConfigBundle) -> None:

@@ -1,13 +1,24 @@
 """Load, validate and cross-check the complete configuration directory.
 
-The loader fails closed: any missing file, unexpected file, schema violation,
-version mismatch or cross-file inconsistency raises :class:`ConfigurationError`.
+The loader fails closed: any missing file, unexpected file, symbolic link, path
+outside the configuration directory, schema violation, version mismatch or
+cross-file inconsistency raises :class:`ConfigurationError`.
+
+Integrity (AUD-002): every file is read exactly once into an immutable byte
+snapshot. The same bytes are parsed, validated and hashed, so the fingerprint
+always describes exactly what was validated, even if files change on disk
+concurrently.
+
+Immutability (AUD-001): every validated model is deeply immutable (tuples and
+:class:`~quantum_hedge.core.immutable.FrozenDict`), and the bundle's strategy
+mapping is a ``FrozenDict``.
 """
 
 import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Final
 
 from pydantic import BaseModel, ValidationError
@@ -18,31 +29,35 @@ from quantum_hedge.configuration.ranking import RankingConfig
 from quantum_hedge.configuration.risk import RiskConfig
 from quantum_hedge.configuration.strategies import (
     STRATEGY_CONFIG_MODELS,
-    S01EquityPairsConfig,
-    S03SectorNeutralConfig,
     S04FuturesSpreadsConfig,
     StrategyConfigBase,
 )
 from quantum_hedge.configuration.system import SystemConfig
 from quantum_hedge.configuration.universe import UniverseConfig
-from quantum_hedge.configuration.yaml_loader import load_yaml_file
+from quantum_hedge.configuration.yaml_loader import parse_yaml_bytes, read_bounded
 from quantum_hedge.core.errors import ConfigurationError
+from quantum_hedge.core.immutable import FrozenDict
 from quantum_hedge.core.safety import assert_research_only
 from quantum_hedge.strategies.registry import STRATEGY_REGISTRY
 
-CORE_FILES: Final[Mapping[str, type[BaseModel]]] = {
-    "system.yaml": SystemConfig,
-    "universe.yaml": UniverseConfig,
-    "risk.yaml": RiskConfig,
-    "providers.yaml": ProvidersConfig,
-    "backtesting.yaml": BacktestingConfig,
-    "ranking.yaml": RankingConfig,
-}
+CORE_FILES: Final[Mapping[str, type[BaseModel]]] = MappingProxyType(
+    {
+        "system.yaml": SystemConfig,
+        "universe.yaml": UniverseConfig,
+        "risk.yaml": RiskConfig,
+        "providers.yaml": ProvidersConfig,
+        "backtesting.yaml": BacktestingConfig,
+        "ranking.yaml": RankingConfig,
+    }
+)
+
+HOLDING_HORIZON_FIELD: Final = "max_holding_sessions"
+"""Strategy configs that declare this field are covered by the embargo check (AUD-014)."""
 
 
 @dataclass(frozen=True, slots=True)
 class ConfigBundle:
-    """Validated, immutable view of every configuration file."""
+    """Validated, deeply immutable view of every configuration file."""
 
     system: SystemConfig
     universe: UniverseConfig
@@ -50,9 +65,9 @@ class ConfigBundle:
     providers: ProvidersConfig
     backtesting: BacktestingConfig
     ranking: RankingConfig
-    strategies: Mapping[str, StrategyConfigBase]
+    strategies: FrozenDict[str, StrategyConfigBase]
     fingerprint: str
-    """SHA-256 over every file's relative path and bytes, for audit and reproducibility."""
+    """SHA-256 over every file's relative path and the exact bytes that were validated."""
 
     @property
     def version(self) -> str:
@@ -81,19 +96,37 @@ def validate_model[ModelT: BaseModel](model: type[ModelT], data: object, *, sour
         raise ConfigurationError(_format_validation_error(source, exc)) from exc
 
 
-def _discover_yaml(config_dir: Path) -> set[str]:
+def _discover(config_dir: Path) -> set[str]:
+    """List YAML files; reject symbolic links anywhere inside the directory."""
     found: set[str] = set()
     for path in config_dir.rglob("*"):
+        if path.is_symlink():
+            rel = path.relative_to(config_dir).as_posix()
+            raise ConfigurationError(f"symbolic links are not permitted in configuration: {rel}")
         if path.is_file() and path.suffix in {".yaml", ".yml"}:
             found.add(path.relative_to(config_dir).as_posix())
     return found
 
 
-def _fingerprint(config_dir: Path, files: frozenset[str]) -> str:
+def _safe_path(config_dir: Path, relative: str) -> Path:
+    """Resolve ``relative`` inside ``config_dir``; reject traversal outside it."""
+    candidate = (config_dir / relative).resolve()
+    if not candidate.is_relative_to(config_dir):
+        raise ConfigurationError(f"configuration path escapes the config directory: {relative}")
+    return candidate
+
+
+def read_snapshot(config_dir: Path, files: frozenset[str]) -> Mapping[str, bytes]:
+    """Read each file exactly once into an immutable mapping of relative path to bytes."""
+    return FrozenDict({rel: read_bounded(_safe_path(config_dir, rel)) for rel in sorted(files)})
+
+
+def fingerprint_snapshot(snapshot: Mapping[str, bytes]) -> str:
+    """Deterministic SHA-256 over sorted relative paths and their exact bytes."""
     digest = hashlib.sha256()
-    for rel in sorted(files):
+    for rel in sorted(snapshot):
         digest.update(rel.encode("utf-8") + b"\0")
-        digest.update((config_dir / rel).read_bytes() + b"\0")
+        digest.update(snapshot[rel] + b"\0")
     return digest.hexdigest()
 
 
@@ -120,24 +153,31 @@ def _cross_validate(bundle: ConfigBundle) -> None:
     if bundle.risk.initial_nav != bundle.system.portfolio.initial_virtual_nav:
         errors.append("risk.yaml initial_nav must equal system.yaml portfolio.initial_virtual_nav")
 
-    holding = [
-        cfg.max_holding_sessions
-        for cfg in bundle.strategies.values()
-        if isinstance(cfg, S01EquityPairsConfig | S03SectorNeutralConfig)
-    ]
-    if holding and bundle.backtesting.embargo_sessions < max(holding):
+    # AUD-014: every strategy that declares a holding horizon is covered automatically.
+    # S02, S04 and S05 declare none in the approved spec; their horizons are added (with
+    # owner approval) when those strategies are implemented, and are then enforced here.
+    holding = {
+        sid: int(getattr(cfg, HOLDING_HORIZON_FIELD))
+        for sid, cfg in bundle.strategies.items()
+        if hasattr(cfg, HOLDING_HORIZON_FIELD)
+    }
+    if holding and bundle.backtesting.embargo_sessions < max(holding.values()):
         errors.append(
             f"backtesting embargo_sessions ({bundle.backtesting.embargo_sessions}) must cover "
-            f"the maximum holding horizon ({max(holding)} sessions)"
+            f"the maximum holding horizon ({max(holding.values())} sessions)"
         )
 
-    unknown_profiles = sorted(
-        key
-        for key in [*bundle.ranking.profiles, *(p.profile for p in bundle.ranking.pending_profiles)]
-        if key[:3] not in STRATEGY_REGISTRY
-    )
-    if unknown_profiles:
-        errors.append(f"ranking profiles reference unregistered strategies: {unknown_profiles}")
+    # AUD-005: complete identifiers, not prefixes.
+    for key in [*bundle.ranking.profiles, *(p.profile for p in bundle.ranking.pending_profiles)]:
+        base, _, suffix = key.partition("-")
+        definition = STRATEGY_REGISTRY.get(base)
+        if definition is None:
+            errors.append(f"ranking profile {key} references unregistered strategy {base}")
+            continue
+        if len(suffix) == 1 and suffix.isupper():
+            variants = {v.variant_id for v in definition.variants}
+            if key not in variants:
+                errors.append(f"ranking profile {key} is not a registered variant of {base}")
 
     s04 = bundle.strategies.get("S04")
     if isinstance(s04, S04FuturesSpreadsConfig):
@@ -153,12 +193,16 @@ def _cross_validate(bundle: ConfigBundle) -> None:
 
 def load_config_bundle(config_dir: Path) -> ConfigBundle:
     """Load and fully validate the configuration directory."""
+    if config_dir.is_symlink():
+        raise ConfigurationError(
+            f"configuration directory must not be a symbolic link: {config_dir}"
+        )
     config_dir = config_dir.resolve()
     if not config_dir.is_dir():
         raise ConfigurationError(f"configuration directory not found: {config_dir}")
 
     required = expected_files()
-    present = _discover_yaml(config_dir)
+    present = _discover(config_dir)
     missing = sorted(required - present)
     unexpected = sorted(present - required)
     if missing:
@@ -166,39 +210,27 @@ def load_config_bundle(config_dir: Path) -> ConfigBundle:
     if unexpected:
         raise ConfigurationError(f"unexpected configuration files (fail closed): {unexpected}")
 
-    core: dict[str, BaseModel] = {
-        name: validate_model(model, load_yaml_file(config_dir / name), source=name)
-        for name, model in CORE_FILES.items()
-    }
+    snapshot = read_snapshot(config_dir, required)
+    fingerprint = fingerprint_snapshot(snapshot)
 
-    strategies: dict[str, StrategyConfigBase] = {}
-    for sid, definition in STRATEGY_REGISTRY.items():
-        model = STRATEGY_CONFIG_MODELS[sid]
-        data = load_yaml_file(config_dir / definition.config_file)
-        strategies[sid] = validate_model(model, data, source=definition.config_file)
+    def _validate[ModelT: BaseModel](model: type[ModelT], rel: str) -> ModelT:
+        return validate_model(model, parse_yaml_bytes(snapshot[rel], source=rel), source=rel)
 
-    system = core["system.yaml"]
-    universe = core["universe.yaml"]
-    risk = core["risk.yaml"]
-    providers = core["providers.yaml"]
-    backtesting = core["backtesting.yaml"]
-    ranking = core["ranking.yaml"]
-    assert isinstance(system, SystemConfig)  # noqa: S101 - narrowing for type checker
-    assert isinstance(universe, UniverseConfig)  # noqa: S101
-    assert isinstance(risk, RiskConfig)  # noqa: S101
-    assert isinstance(providers, ProvidersConfig)  # noqa: S101
-    assert isinstance(backtesting, BacktestingConfig)  # noqa: S101
-    assert isinstance(ranking, RankingConfig)  # noqa: S101
-
+    strategies = FrozenDict(
+        {
+            sid: _validate(STRATEGY_CONFIG_MODELS[sid], definition.config_file)
+            for sid, definition in STRATEGY_REGISTRY.items()
+        }
+    )
     bundle = ConfigBundle(
-        system=system,
-        universe=universe,
-        risk=risk,
-        providers=providers,
-        backtesting=backtesting,
-        ranking=ranking,
-        strategies=dict(strategies),
-        fingerprint=_fingerprint(config_dir, required),
+        system=_validate(SystemConfig, "system.yaml"),
+        universe=_validate(UniverseConfig, "universe.yaml"),
+        risk=_validate(RiskConfig, "risk.yaml"),
+        providers=_validate(ProvidersConfig, "providers.yaml"),
+        backtesting=_validate(BacktestingConfig, "backtesting.yaml"),
+        ranking=_validate(RankingConfig, "ranking.yaml"),
+        strategies=strategies,
+        fingerprint=fingerprint,
     )
     _cross_validate(bundle)
     assert_research_only(bundle.system)

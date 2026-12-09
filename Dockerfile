@@ -2,12 +2,12 @@
 # Multi-stage build: dependencies are installed strictly from uv.lock.
 # The image exposes no ports and contains no execution or broker components.
 
+# AUD-008: base image is pinned by digest in a follow-up commit, once the real
+# digest has been read from the official registry by CI (never invented).
 ARG PYTHON_IMAGE=python:3.12-slim-bookworm
-ARG UV_VERSION=0.11.32
 
 # --------------------------------------------------------------------- build
 FROM ${PYTHON_IMAGE} AS build
-ARG UV_VERSION
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -15,7 +15,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never \
     UV_PROJECT_ENVIRONMENT=/opt/venv
-RUN pip install "uv==${UV_VERSION}"
+# AUD-009: uv bootstrap pinned by version and SHA-256 (pip --require-hashes).
+COPY docker/uv-requirements.txt /tmp/uv-requirements.txt
+RUN pip install --require-hashes --no-deps -r /tmp/uv-requirements.txt
 WORKDIR /build
 # Dependency layer first for caching; --locked fails if uv.lock is out of date.
 COPY pyproject.toml uv.lock README.md .python-version ./

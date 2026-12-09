@@ -1,0 +1,5 @@
+# AUD-009: hash-pinned uv bootstrap for the Docker build (installed with --require-hashes).
+# Source: https://pypi.org/pypi/uv/0.11.32/json (manylinux x86_64 and aarch64 wheels).
+uv==0.11.32 \
+    --hash=sha256:3da76cd4e2697de30928b8a8524bd39183ac1e08cb7e72833807c022b7cba6c4 \
+    --hash=sha256:be0799f1ad70c755d10de5aaf46af94199d4f16a992f90278f2662350cd3f4fe

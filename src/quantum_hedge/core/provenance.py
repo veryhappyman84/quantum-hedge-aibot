@@ -1,16 +1,27 @@
-"""Dataset provenance and synthetic-data isolation.
+"""Dataset provenance, integrity and synthetic-data isolation (AUD-006).
 
-Every dataset carries provenance. Synthetic fixtures are permitted only in an
-explicit ``TEST`` run context; they can never enter research runs, and the
-system never silently substitutes synthetic data for provider data.
+* Every dataset carries a :class:`DatasetProvenance` record.
+* :func:`authorize_dataset_use` verifies the SHA-256 of the actual dataset bytes
+  against the record - metadata alone is never trusted.
+* The run context (``TEST`` or ``RESEARCH``) is derived from validated runtime
+  settings, not chosen by the caller. Only ``QH_ENVIRONMENT=test`` yields ``TEST``.
+* Synthetic fixtures are permitted only in the ``TEST`` context; they can never
+  enter research runs, and the system never silently substitutes synthetic data
+  for provider data.
+
+Stage 00 scope: these are the primitives. Enforcement at ingestion and storage
+boundaries is a mandatory Stage 01 gate (see OPEN_ISSUES.md, OI-021).
 """
 
+import hashlib
+import hmac
+import json
 from datetime import timedelta
 from typing import Literal, Protocol
 
 from pydantic import AwareDatetime, field_validator, model_validator
 
-from quantum_hedge.core.errors import SyntheticDataViolationError
+from quantum_hedge.core.errors import DatasetIntegrityError, SyntheticDataViolationError
 from quantum_hedge.core.models import NonEmptyStr, Sha256Hex, StrictModel
 
 DataType = Literal["SYNTHETIC_FIXTURE", "PROVIDER_DATA"]
@@ -58,15 +69,58 @@ class SyntheticDataPolicy(Protocol):
     def allow_synthetic_production_data(self) -> bool: ...
 
 
+class RunContextSource(Protocol):
+    """Structural view of validated runtime settings (``RuntimeSettings``)."""
+
+    @property
+    def environment(self) -> str: ...
+
+
+def sha256_hex(payload: bytes) -> str:
+    """SHA-256 hex digest of ``payload``."""
+    return hashlib.sha256(payload).hexdigest()
+
+
+def canonical_json_bytes(value: object) -> bytes:
+    """Deterministic JSON encoding used to hash JSON-structured fixtures."""
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+        "utf-8"
+    )
+
+
+def resolve_run_context(runtime: RunContextSource) -> RunContext:
+    """Derive the run context from validated runtime settings. Only ``test`` is ``TEST``."""
+    return "TEST" if runtime.environment == "test" else "RESEARCH"
+
+
+def verify_dataset_bytes(
+    provenance: DatasetProvenance, payload: bytes | bytearray | memoryview
+) -> None:
+    """Raise :class:`DatasetIntegrityError` unless ``payload`` matches ``provenance``."""
+    if not isinstance(provenance, DatasetProvenance):
+        raise DatasetIntegrityError("a validated DatasetProvenance record is required")
+    if not isinstance(payload, bytes | bytearray | memoryview):
+        raise DatasetIntegrityError("dataset payload must be bytes")
+    actual = sha256_hex(bytes(payload))
+    if not hmac.compare_digest(actual, provenance.dataset_hash):
+        raise DatasetIntegrityError(
+            f"dataset {provenance.dataset_id!r}: SHA-256 mismatch "
+            f"(declared {provenance.dataset_hash[:12]}..., actual {actual[:12]}...)"
+        )
+
+
 def authorize_dataset_use(
     provenance: DatasetProvenance,
+    payload: bytes | bytearray | memoryview,
     *,
-    context: RunContext,
+    runtime: RunContextSource,
     policy: SyntheticDataPolicy,
-) -> None:
-    """Fail closed unless the dataset may be used in ``context`` under ``policy``."""
+) -> RunContext:
+    """Verify integrity and policy; return the trusted run context or fail closed."""
+    verify_dataset_bytes(provenance, payload)
+    context = resolve_run_context(runtime)
     if provenance.data_type != "SYNTHETIC_FIXTURE":
-        return
+        return context
     if context != "TEST":
         raise SyntheticDataViolationError(
             f"synthetic dataset {provenance.dataset_id!r} cannot be used in a {context} run"
@@ -75,3 +129,4 @@ def authorize_dataset_use(
         raise SyntheticDataViolationError("policy allows synthetic production data; refusing")
     if not policy.allow_synthetic_test_fixtures:
         raise SyntheticDataViolationError("synthetic test fixtures are disabled by policy")
+    return context

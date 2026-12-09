@@ -234,6 +234,34 @@ def test_ranking_profile_cannot_be_active_and_pending(load_raw: RawLoader) -> No
     _reject(RankingConfig, data, "both active and pending")
 
 
+@pytest.mark.parametrize("profile", ["S01-Z", "S03-B", "S05-extra", "S02-C"])
+def test_ranking_rejects_unapproved_variant_profiles(load_raw: RawLoader, profile: str) -> None:
+    """AUD-005: prefix matches (S01-Z passes 'S01') are no longer sufficient."""
+    data = load_raw("ranking.yaml")
+    data["profiles"][profile] = [25, 20, 15, 15, 15, 5, 5]
+    _reject(RankingConfig, data, "unapproved ranking profiles")
+
+
+@pytest.mark.parametrize("profile", ["S01", "S02-A", "S03", "S04-statistical", "S05"])
+def test_ranking_requires_every_approved_active_profile(load_raw: RawLoader, profile: str) -> None:
+    data = load_raw("ranking.yaml")
+    del data["profiles"][profile]
+    _reject(RankingConfig, data, "missing")
+
+
+def test_ranking_requires_pending_profiles(load_raw: RawLoader) -> None:
+    data = load_raw("ranking.yaml")
+    data["pending_profiles"] = [p for p in data["pending_profiles"] if p["profile"] != "S02-B"]
+    _reject(RankingConfig, data, r"missing.*S02-B")
+
+
+def test_pending_profile_cannot_be_promoted_without_approval(load_raw: RawLoader) -> None:
+    data = load_raw("ranking.yaml")
+    data["pending_profiles"] = [p for p in data["pending_profiles"] if p["profile"] != "S02-B"]
+    data["profiles"]["S02-B"] = [20, 20, 20, 15, 15, 5, 5]
+    _reject(RankingConfig, data, "without approved weights")
+
+
 def test_ranking_no_silent_renormalization(load_raw: RawLoader) -> None:
     data = load_raw("ranking.yaml")
     data["missing_score_policy"] = "RENORMALIZE"

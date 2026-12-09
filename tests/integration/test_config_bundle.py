@@ -1,5 +1,6 @@
 """Full configuration directory loading, cross-file checks and the CLI."""
 
+import dataclasses
 import json
 import shutil
 from pathlib import Path
@@ -10,10 +11,12 @@ import pytest
 from quantum_hedge.cli import EXIT_CONFIG_ERROR, EXIT_OK, main
 from quantum_hedge.configuration.loader import (
     ConfigBundle,
+    _cross_validate,
     expected_files,
     load_config_bundle,
 )
 from quantum_hedge.core.errors import ConfigurationError
+from quantum_hedge.core.immutable import FrozenDict
 from tests.conftest import ConfigEditor
 
 
@@ -160,8 +163,43 @@ def test_ranking_profiles_must_reference_registered_strategies(
     config_copy: Path, edit_config: ConfigEditor
 ) -> None:
     edit_config("ranking.yaml", lambda d: d["profiles"].update({"S09": [100, 0, 0, 0, 0, 0, 0]}))
-    with pytest.raises(ConfigurationError, match="unregistered strategies"):
+    with pytest.raises(ConfigurationError, match="unapproved ranking profiles"):
         load_config_bundle(config_copy)
+
+
+def test_cross_check_rejects_unregistered_profiles_even_if_schema_bypassed(
+    bundle: ConfigBundle,
+) -> None:
+    """Defense in depth (AUD-005): exact identifiers are re-checked against the registry."""
+    forged_ranking = bundle.ranking.model_copy(
+        update={"profiles": FrozenDict({**bundle.ranking.profiles, "S09": (100,), "S01-Z": (100,)})}
+    )
+    with pytest.raises(ConfigurationError) as info:
+        _cross_validate(dataclasses.replace(bundle, ranking=forged_ranking))
+    assert "unregistered strategy S09" in str(info.value)
+    assert "S01-Z is not a registered variant" in str(info.value)
+
+
+@dataclasses.dataclass(frozen=True)
+class _FutureStrategy:
+    """Stand-in for a later strategy config that declares a holding horizon."""
+
+    config_version: str = "0.1.0"
+    max_holding_sessions: int = 45
+
+
+def test_embargo_covers_every_strategy_with_a_holding_horizon(bundle: ConfigBundle) -> None:
+    """AUD-014: the check is generic, not limited to S01/S03."""
+    strategies = FrozenDict({**bundle.strategies, "S05": _FutureStrategy()})
+    with pytest.raises(ConfigurationError, match=r"maximum holding horizon \(45 sessions\)"):
+        _cross_validate(dataclasses.replace(bundle, strategies=strategies))  # type: ignore[arg-type]
+
+
+def test_strategies_without_holding_horizon_are_documented_exceptions(bundle: ConfigBundle) -> None:
+    declaring = sorted(
+        s for s, c in bundle.strategies.items() if hasattr(c, "max_holding_sessions")
+    )
+    assert declaring == ["S01", "S03"]  # S02/S04/S05 deferred: see OPEN_ISSUES OI-024
 
 
 # ------------------------------------------------------------------ CLI

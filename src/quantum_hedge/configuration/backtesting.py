@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from pydantic import Field, model_validator
 
 from quantum_hedge.configuration.common import NonNegativeInt, PositiveInt, VersionedConfig
+from quantum_hedge.core.immutable import FrozenList
 from quantum_hedge.core.models import DisabledFlag, RequiredFlag
 
 CostMultiplier = Annotated[float, Field(ge=1)]
@@ -23,7 +24,7 @@ class BacktestingConfig(VersionedConfig):
     final_holdout_sessions: PositiveInt
     allow_holdout_optimization: DisabledFlag
     fill: Literal["next_eligible_bar"]
-    cost_stress_multipliers: list[CostMultiplier]
+    cost_stress_multipliers: FrozenList[CostMultiplier]
     bootstrap_method: Literal["block_bootstrap"]
     bootstrap_simulations: PositiveInt
     random_seed: NonNegativeInt
