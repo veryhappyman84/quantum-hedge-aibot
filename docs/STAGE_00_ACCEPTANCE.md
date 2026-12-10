@@ -10,7 +10,7 @@
 | Branch | `stage/00-initialization` |
 | Commit | Implementation: `50814f8c9eae837e202d5e50eb937fb7dfd87678`; empty root commit on `main`: `0c91a9b` (approved by owner); this report update follows in a `docs(stage-00)` commit |
 | Pull Request | https://github.com/veryhappyman84/quantum-hedge-aibot/pull/1 (open, not merged) |
-| Overall status | **COMPLETE — all 18 acceptance criteria PASSED.** Independent audit: CONDITIONAL PASS → remediated in Stage 00.1 (`docs/STAGE_00_1_AUDIT_REMEDIATION.md`); awaiting re-audit |
+| Overall status | **COMPLETE — all 18 acceptance criteria PASSED.** Independent audit: CONDITIONAL PASS → remediated in Stage 00.1 (`docs/STAGE_00_1_AUDIT_REMEDIATION.md`) and Stage 00.2 (`docs/STAGE_00_2_FINAL_AUDIT.md`); awaiting final verification |
 
 ## 1. Repository inspection
 

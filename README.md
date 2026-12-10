@@ -13,7 +13,7 @@ listed futures and spot benchmarks.
 
 | Stage | Scope | Status |
 |---|---|---|
-| 00 / 00.1 | Project initialization + audit remediation | Implemented, CI green — awaiting independent re-audit |
+| 00 / 00.1 / 00.2 | Project initialization + audit remediation + final corrections | Implemented, CI green — awaiting final independent verification |
 | 01–12 | See [ROADMAP.md](ROADMAP.md) | Not started |
 
 No strategy logic, market data adapters or calculations exist yet.
