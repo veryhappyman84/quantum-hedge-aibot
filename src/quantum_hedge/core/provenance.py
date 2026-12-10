@@ -9,8 +9,11 @@
   enter research runs, and the system never silently substitutes synthetic data
   for provider data.
 
-Stage 00 scope: these are the primitives. Enforcement at ingestion and storage
-boundaries is a mandatory Stage 01 gate (see OPEN_ISSUES.md, OI-021).
+Stage 00 scope: these are validation primitives, not a production trust boundary.
+Before any data ingestion, the gate in ``docs/decisions/ADR-0006`` (OI-021, items
+G1-G7) must be implemented: application-owned immutable run context, no caller-controlled
+TEST authorisation at ingestion boundaries, immutable content-addressed snapshots, source
+identity and manifest verification, synthetic/provider separation, no silent substitution.
 """
 
 import hashlib

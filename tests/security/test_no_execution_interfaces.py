@@ -163,10 +163,14 @@ def _dangerous_calls(tree: ast.AST) -> Iterator[str]:
             and func.attr in DANGEROUS_MODULE_CALLS.get(func.value.id, set())
         ):
             yield f"{func.value.id}.{func.attr}"
-        elif isinstance(func, ast.Name) and func.id == "getattr" and node.args:
-            target = node.args[0]
+        elif isinstance(func, ast.Name) and func.id == "getattr" and len(node.args) >= 2:
+            target, name = node.args[0], node.args[1]
             if isinstance(target, ast.Name) and target.id in DANGEROUS_MODULE_CALLS:
-                yield f"getattr({target.id}, ...)"
+                # Constant lookups of non-dangerous attributes (e.g. os.O_NOFOLLOW flags)
+                # are allowed; dangerous names and dynamic (non-constant) names are not.
+                constant = name.value if isinstance(name, ast.Constant) else None
+                if not isinstance(constant, str) or constant in DANGEROUS_MODULE_CALLS[target.id]:
+                    yield f"getattr({target.id}, ...)"
 
 
 @pytest.fixture(scope="module")
@@ -247,6 +251,20 @@ def test_scanner_detects_violations() -> None:
 )
 def test_dynamic_call_detector(snippet: str, expected: str) -> None:
     assert expected in set(_dangerous_calls(ast.parse(snippet)))
+
+
+@pytest.mark.parametrize(
+    ("snippet", "flagged"),
+    [
+        ("import os\ngetattr(os, 'O_NOFOLLOW', 0)", False),
+        ("import os\ngetattr(os, 'system')", True),
+        ("import os\nname = 'sys' + 'tem'\ngetattr(os, name)", True),
+        ("import importlib\ngetattr(importlib, 'import_module')", True),
+    ],
+)
+def test_getattr_detection_is_precise(snippet: str, flagged: bool) -> None:
+    found = any(c.startswith("getattr(") for c in _dangerous_calls(ast.parse(snippet)))
+    assert found is flagged
 
 
 def test_dynamic_call_detector_ignores_benign_attributes() -> None:

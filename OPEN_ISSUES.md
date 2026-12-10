@@ -39,9 +39,15 @@ Severity: **BLOCKER** (blocks the named stage), **HIGH**, **MEDIUM**, **LOW**.
 
 | ID | Issue | Needed by | Severity | Status / proposal |
 |---|---|---|---|---|
-| OI-021 | AUD-006 residual: provenance must be enforced at ingestion and storage boundaries (hash at write, verify at read, source allow-list, no substitution path). | **Before any Stage 01 ingestion** | HIGH | Mandatory Stage 01 gate. Primitives exist (`verify_dataset_bytes`, settings-derived run context). |
-| OI-022 | Pinned base image and actions do not receive upstream security updates automatically. | Stage 01 | MEDIUM | Propose Dependabot (actions, docker, uv) and a documented re-pin procedure with CI digest verification. |
-| OI-023 | AUD-012 residual: static scan is a finite list, not a sandbox; runtime audit-hook probe covers import and config-validation paths only. | Ongoing | MEDIUM | Extend the runtime probe to each new entry point (ingestion, API) as stages add them. |
-| OI-024 | AUD-014 residual: holding horizons for S02, S04, S05 are not defined in the approved spec; the embargo check covers them automatically once declared. | Stages 04, 06, 07 | MEDIUM | Owner to approve horizons with each strategy specification. |
-| OI-025 | Docker smoke tests run on linux/amd64 only. | Stage 01 | LOW | Add an arm64 smoke job if arm64 deployment is planned. |
-| OI-026 | `test_unreadable_file_fails_closed` is skipped when tests run as root (development container); it runs in CI as a non-root user. | — | LOW | Accepted; documented. |
+| OI-021 | AUD-006 / AUD-006-R1: data ingestion trust gate. Required before any ingestion: (G1) trusted application-owned immutable runtime context; (G2) no caller-controlled TEST authorisation at production ingestion boundaries; (G3) immutable, content-addressed, re-verified dataset snapshots; (G4) source identity validation against approved providers; (G5) dataset manifest verification; (G6) separation of synthetic and provider data; (G7) no silent substitution of synthetic or unverified data. | **Before any Stage 01 ingestion** | HIGH | **OPEN — binding gate**, acceptance criteria in `docs/decisions/ADR-0006-data-ingestion-trust-gate.md`. Storage engine intentionally not implemented in Stage 00.2. |
+| OI-022 | Automated dependency update proposals. | Stage 00.2 | — | **RESOLVED** (owner-approved) — `.github/dependabot.yml` for GitHub Actions, Docker, uv and the Docker uv bootstrap. PRs only; full CI required; owner approval before merge; no auto-merge (enforced by tests). Branch protection (required reviews and status checks on `main`) is an owner repository setting — recommended. |
+| OI-023 | AUD-012 residual: static scan is a finite list, not a sandbox; runtime audit-hook probe covers import and config-validation paths only. | Ongoing | MEDIUM | **ACCEPTED by owner (Stage 00.2)** as a documented limitation. Extend the runtime probe to each new entry point as stages add them. |
+| OI-024 | AUD-014 residual: holding horizons for S02, S04, S05 are not defined in the approved spec; the embargo check covers them automatically once declared. | Stages 04, 06, 07 | MEDIUM | **DEFERRED by owner (Stage 00.2)** until strategy-specific horizons are approved. |
+| OI-025 | Docker smoke tests run on linux/amd64 only. | — | LOW | **ACCEPTED by owner (Stage 00.2)** for the current stage. |
+| OI-026 | `test_unreadable_file_fails_closed` is skipped when tests run as root (development container); it runs in CI as a non-root user. | — | LOW | **ACCEPTED by owner (Stage 00.2)**. |
+
+## Raised during Stage 00.2 (final audit corrections)
+
+| ID | Issue | Needed by | Severity | Status / proposal |
+|---|---|---|---|---|
+| OI-027 | AUD-002-R1 threat model: the configuration directory and its parent directories are trusted and application-owned. Race-free opening (dir fd + `O_NOFOLLOW` per component, `fstat` regular-file and single-link checks) protects against link swaps inside it; it does not defend against an attacker who can already write to the trusted directory's parents or run as the application user. | — | LOW | Documented and enforced (fail closed on platforms without `O_NOFOLLOW`/`dir_fd`). Keep `config/` read-only in deployment. |

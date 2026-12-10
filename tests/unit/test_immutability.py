@@ -3,6 +3,7 @@
 import copy
 import dataclasses
 import pickle
+from types import MappingProxyType
 from typing import Any
 
 import pytest
@@ -166,3 +167,118 @@ class TestFrozenDict:
         assert pickle.loads(pickle.dumps(frozen)) == frozen  # noqa: S301 - own object
         assert copy.deepcopy(frozen) == frozen
         assert copy.copy(frozen) == frozen
+
+
+# ---------------------------------------------------------------- AUD-001-R1 backing store
+
+
+class TestFrozenDictBackingStore:
+    """The internal backing mapping must not be mutable through any public path."""
+
+    def test_direct_data_item_assignment_rejected(self) -> None:
+        frozen: Any = FrozenDict({"a": 1})
+        with pytest.raises(TypeError):
+            frozen._data["a"] = 2
+        with pytest.raises(TypeError):
+            frozen._data["new"] = 3
+        assert dict(frozen) == {"a": 1}
+
+    def test_direct_data_item_deletion_rejected(self) -> None:
+        frozen: Any = FrozenDict({"a": 1})
+        with pytest.raises(TypeError):
+            del frozen._data["a"]
+        assert "a" in frozen
+
+    @pytest.mark.parametrize("method", ["clear", "pop", "popitem", "update", "setdefault"])
+    def test_backing_store_has_no_mutating_methods(self, method: str) -> None:
+        frozen: Any = FrozenDict({"a": 1})
+        assert not hasattr(frozen._data, method)
+
+    def test_backing_store_is_mapping_proxy(self) -> None:
+        frozen: Any = FrozenDict({"a": 1})
+        assert isinstance(frozen._data, MappingProxyType)
+
+    def test_nested_mappings_and_lists_deep_frozen(self) -> None:
+        source: Any = {"outer": {"inner": [1, {"x": [2, 3]}]}, "tags": {"a", "b"}}
+        frozen: Any = FrozenDict(source)
+        assert type(frozen["outer"]).__name__ == "FrozenDict"
+        assert type(frozen["outer"]["inner"]) is tuple
+        assert type(frozen["outer"]["inner"][1]).__name__ == "FrozenDict"
+        assert type(frozen["tags"]) is frozenset
+        with pytest.raises(TypeError):
+            frozen["outer"]["inner2"] = 1
+        with pytest.raises(TypeError):
+            frozen["outer"]._data["inner"] = ()
+        source["outer"]["inner"].append(99)
+        assert frozen["outer"]["inner"] == (1, FrozenDict({"x": (2, 3)}))
+
+    def test_strategy_registry_backing_store_immutable(self) -> None:
+        registry: Any = STRATEGY_REGISTRY
+        assert type(registry).__name__ == "FrozenDict"
+        with pytest.raises(TypeError):
+            registry._data["S06"] = None
+        with pytest.raises(TypeError):
+            del registry._data["S01"]
+        assert tuple(registry) == ("S01", "S02", "S03", "S04", "S05")
+
+    def test_ranking_profile_backing_store_immutable(self, bundle: ConfigBundle) -> None:
+        profiles: Any = bundle.ranking.profiles
+        with pytest.raises(TypeError):
+            profiles._data["S01"] = (100, 0, 0, 0, 0, 0, 0)
+        with pytest.raises(TypeError):
+            del profiles._data["S05"]
+        assert profiles["S01"] == (25, 20, 15, 15, 15, 5, 5)
+
+    def test_bundle_strategies_and_sectors_backing_store_immutable(
+        self, bundle: ConfigBundle
+    ) -> None:
+        mappings: tuple[Any, ...] = (
+            bundle.strategies,
+            bundle.universe.sectors,
+            bundle.universe.futures_roots,
+        )
+        for mapping in mappings:
+            backing: Any = mapping._data
+            with pytest.raises(TypeError):
+                backing["injected"] = None
+
+    def test_hash_consistency(self, bundle: ConfigBundle) -> None:
+        a = FrozenDict({"x": {"y": [1, 2]}, "z": 3})
+        b = FrozenDict({"z": 3, "x": {"y": (1, 2)}})
+        assert a == b
+        assert hash(a) == hash(b)
+        assert hash(a) == hash(a)
+        assert hash(bundle.ranking.profiles) == hash(FrozenDict(dict(bundle.ranking.profiles)))
+
+    def test_fingerprint_consistent_after_mutation_attempts(self, bundle: ConfigBundle) -> None:
+        before = bundle.fingerprint
+        mappings: tuple[Any, ...] = (bundle.strategies, bundle.ranking.profiles, STRATEGY_REGISTRY)
+        for mapping in mappings:
+            backing: Any = mapping._data
+            with pytest.raises(TypeError):
+                backing["S01"] = None
+            with pytest.raises(AttributeError):
+                backing.clear()
+        assert bundle.fingerprint == before
+        assert load_config_bundle(CONFIG_DIR).fingerprint == before
+
+    def test_serialization_round_trip(self, bundle: ConfigBundle) -> None:
+        universe = bundle.universe
+        as_json = universe.model_dump_json()
+        restored = UniverseConfig.model_validate_json(as_json)
+        assert restored == universe
+        assert isinstance(restored.sectors, FrozenDict)
+        dumped = bundle.ranking.model_dump()
+        assert type(dumped["profiles"]) is dict
+
+    def test_pickle_and_deepcopy(self, bundle: ConfigBundle) -> None:
+        nested = FrozenDict({"a": {"b": [1, 2]}})
+        restored = pickle.loads(pickle.dumps(nested))  # noqa: S301 - own object
+        assert restored == nested
+        assert isinstance(restored._data, MappingProxyType)
+        assert hash(restored) == hash(nested)
+        assert copy.deepcopy(nested) is nested
+        assert copy.copy(nested) is nested
+        universe = pickle.loads(pickle.dumps(bundle.universe))  # noqa: S301
+        assert universe == bundle.universe
+        assert copy.deepcopy(bundle.universe) == bundle.universe

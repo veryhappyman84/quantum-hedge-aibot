@@ -50,7 +50,8 @@ Strategies are independent and never import each other.
 config/
   system.yaml  universe.yaml  risk.yaml  providers.yaml  backtesting.yaml  ranking.yaml
   strategies/s01..s05_*.yaml
-        │  single bounded read per file → immutable byte snapshot (no symlinks/traversal)
+        │  race-free read: dir fd + O_NOFOLLOW per component, fstat (regular, nlink=1),
+        │  single bounded read per file → immutable byte snapshot
         │  StrictSafeLoader (no duplicate keys, true/false only, no tags/anchors/aliases/
         │  merge keys, plain string keys, depth ≤ 16, mapping root)
         ▼
@@ -64,6 +65,14 @@ config/
 
 The loader also rejects missing files and **unexpected** YAML files in `config/`, so a
 stray override file cannot be silently ignored or picked up.
+
+## Configuration file threat model (AUD-002-R1)
+
+The configuration directory and its parents are trusted and application-owned (read-only
+in the container). Inside it no path component may be a symbolic link, and a component
+replaced by a link after discovery is refused because every component is opened with
+`O_NOFOLLOW` relative to an already-open directory descriptor. Files must be regular and
+singly linked; reads are bounded. Platforms without `O_NOFOLLOW`/`dir_fd` fail closed.
 
 ## RESEARCH_ONLY enforcement — layers
 
@@ -90,14 +99,16 @@ stray override file cannot be silently ignored or picked up.
 label) is mandatory. `authorize_dataset_use()` first verifies the SHA-256 of the actual
 bytes, then derives the run context from validated runtime settings (only
 `QH_ENVIRONMENT=test` is `TEST`) and allows `SYNTHETIC_FIXTURE` data only there.
-Enforcement at ingestion/storage boundaries is a Stage 01 gate (OI-021).
+Enforcement at ingestion/storage boundaries is the binding Stage 01 gate G1–G7 in
+`docs/decisions/ADR-0006-data-ingestion-trust-gate.md` (OI-021).
 
 ## Supply chain
 
 Actions pinned to full commit SHAs; base image pinned by registry-verified digest;
 exact build-backend and build-constraint pins; hash-pinned uv bootstrap; `uv.lock`
 with hashes; CI runs pip-audit (prod + dev) and checksum-verified Gitleaks over the
-full Git history.
+full Git history. Dependabot proposes updates as PRs (no auto-merge); every update must
+pass full CI and owner review.
 
 ## Time
 

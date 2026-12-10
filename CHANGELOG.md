@@ -5,6 +5,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security — Stage 00.2 final audit corrections
+- AUD-001-R1: `FrozenDict` backing store is a `MappingProxyType` over a private copy;
+  values deep-frozen; `copy`/`deepcopy` return the same immutable object; the strategy
+  registry is a `FrozenDict`.
+- AUD-002-R1: race-free configuration reading — directory descriptor plus `O_NOFOLLOW`
+  at every path component, `fstat` checks (regular file, single hard link), bounded
+  read even if the file grows; fail closed where unsupported; threat model documented.
+- AUD-006-R1: ADR-0006 data ingestion trust gate (G1–G7) binding for Stage 01; OI-021 extended.
+- OI-022: Dependabot for GitHub Actions, Docker, uv and the Docker uv bootstrap (PRs only,
+  no auto-merge). Dockerfile `FROM` lines now carry the literal digest-pinned reference.
+- Tests: 469 → 515 (CI). Report: `docs/STAGE_00_2_FINAL_AUDIT.md`.
+
 ### Security — Stage 00.1 independent audit remediation (AUD-001…AUD-014)
 - Deeply immutable validated configuration (`FrozenList`, `FrozenMap`/`FrozenDict`).
 - Single-read byte snapshot: the same bytes are validated and fingerprinted; symlinks,

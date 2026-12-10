@@ -7,12 +7,12 @@ Stage 00 and ``execution_allowed`` is fixed to ``False``.
 """
 
 from collections.abc import Iterable, Mapping
-from types import MappingProxyType
 from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints
 
 from quantum_hedge.core.errors import RegistryError
+from quantum_hedge.core.immutable import FrozenDict
 from quantum_hedge.core.models import NonEmptyStr, StrictModel
 
 StrategyId = Annotated[str, StringConstraints(pattern=r"^S0[1-9]$")]
@@ -51,7 +51,7 @@ def build_registry(definitions: Iterable[StrategyDefinition]) -> Mapping[str, St
                 raise RegistryError(f"duplicate variant id {variant.variant_id}")
             variant_ids.add(variant.variant_id)
         registry[definition.strategy_id] = definition
-    return MappingProxyType(registry)
+    return FrozenDict(registry)
 
 
 _DEFINITIONS: tuple[StrategyDefinition, ...] = (

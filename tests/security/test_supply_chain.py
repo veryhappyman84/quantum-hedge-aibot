@@ -91,15 +91,18 @@ def test_no_scanner_result_suppression(repo_root: Path) -> None:
 
 
 def test_docker_base_image_pinned_by_digest(repo_root: Path) -> None:
-    """AUD-008: every base image reference carries an immutable sha256 digest."""
+    """AUD-008: every base image reference carries an immutable sha256 digest.
+
+    Since Stage 00.2 the reference is written literally on each FROM line (Dependabot
+    cannot update ARG defaults); all stages must use the identical pinned reference.
+    """
     dockerfile = (repo_root / "Dockerfile").read_text(encoding="utf-8")
-    image_arg = re.search(r"^ARG PYTHON_IMAGE=(\S+)$", dockerfile, re.MULTILINE)
-    assert image_arg is not None
-    assert re.fullmatch(r"python:3\.12-slim-bookworm@sha256:[0-9a-f]{64}", image_arg.group(1))
-    for line in dockerfile.splitlines():
-        if line.startswith("FROM "):
-            ref = line.split()[1]
-            assert ref == "${PYTHON_IMAGE}" or "@sha256:" in ref, line
+    refs = [line.split()[1] for line in dockerfile.splitlines() if line.startswith("FROM ")]
+    assert len(refs) >= 2
+    for ref in refs:
+        assert re.fullmatch(r"python:3\.12-slim-bookworm@sha256:[0-9a-f]{64}", ref), ref
+    assert len(set(refs)) == 1
+    assert "${" not in "".join(refs)
 
 
 def test_temporary_digest_step_removed(repo_root: Path) -> None:

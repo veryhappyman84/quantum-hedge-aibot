@@ -15,6 +15,7 @@ mapping is a ``FrozenDict``.
 """
 
 import hashlib
+import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,7 +35,7 @@ from quantum_hedge.configuration.strategies import (
 )
 from quantum_hedge.configuration.system import SystemConfig
 from quantum_hedge.configuration.universe import UniverseConfig
-from quantum_hedge.configuration.yaml_loader import parse_yaml_bytes, read_bounded
+from quantum_hedge.configuration.yaml_loader import open_directory, parse_yaml_bytes, read_relative
 from quantum_hedge.core.errors import ConfigurationError
 from quantum_hedge.core.immutable import FrozenDict
 from quantum_hedge.core.safety import assert_research_only
@@ -117,8 +118,19 @@ def _safe_path(config_dir: Path, relative: str) -> Path:
 
 
 def read_snapshot(config_dir: Path, files: frozenset[str]) -> Mapping[str, bytes]:
-    """Read each file exactly once into an immutable mapping of relative path to bytes."""
-    return FrozenDict({rel: read_bounded(_safe_path(config_dir, rel)) for rel in sorted(files)})
+    """Read each file exactly once into an immutable mapping of relative path to bytes.
+
+    Files are opened relative to a single directory descriptor with ``O_NOFOLLOW`` at
+    every component (AUD-002-R1), so a file or directory swapped for a symbolic link
+    after discovery is refused rather than followed.
+    """
+    for rel in files:
+        _safe_path(config_dir, rel)
+    dir_fd = open_directory(config_dir)
+    try:
+        return FrozenDict({rel: read_relative(dir_fd, rel) for rel in sorted(files)})
+    finally:
+        os.close(dir_fd)
 
 
 def fingerprint_snapshot(snapshot: Mapping[str, bytes]) -> str:
