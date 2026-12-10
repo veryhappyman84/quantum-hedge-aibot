@@ -8,7 +8,7 @@
 # so that Dependabot (OI-022) can propose digest updates; they must stay identical.
 
 # --------------------------------------------------------------------- build
-FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS build
+FROM python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 AS build
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -27,7 +27,7 @@ COPY src ./src
 RUN uv sync --locked --no-dev --no-editable
 
 # ------------------------------------------------------------------- runtime
-FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS runtime
+FROM python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 AS runtime
 LABEL org.opencontainers.image.title="quantum-hedge-aibot" \
       org.opencontainers.image.description="QUANTUM HEDGE AI research engine - RESEARCH_ONLY, no execution" \
       org.opencontainers.image.version="0.1.0"
