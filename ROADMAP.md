@@ -5,8 +5,8 @@ No stage starts without explicit approval of the previous one.
 
 | Stage | Name | Main deliverables | Status |
 |---|---|---|---|
-| 00 | Project Initialization | Structure, strict config schemas, strategy registry (metadata), safety guards, docs, uv.lock, Docker, CI | Implemented — awaiting acceptance |
-| 01 | Market Data Foundation | Provider adapter contract, instrument registry, immutable normalized storage, provenance, data-quality checks | Not started |
+| 00 | Project Initialization | Structure, strict config schemas, strategy registry (metadata), safety guards, docs, uv.lock, Docker, CI; audit remediation 00.1/00.2 | **Closed** — audit PASS, merged, v0.1.0 |
+| 01 | Market Data Foundation | Ingestion trust gate G1–G7 (ADR-0006) first; provider adapter contract, instrument registry, immutable normalized storage, provenance, data-quality checks | Not started — blocked on OI-001, OI-002, OI-020 |
 | 02 | Core Statistical Engine | Returns, correlation, Engle–Granger cointegration with BH correction, OLS hedge, z-score, half-life, stability monitors | Not started |
 | 03 | S01 Equity Pairs Trading | Same-sector pair discovery, filters, signals, exports | Not started |
 | 04 | S02 SPY Versus | Beta/alpha/residual models, S02-A mean reversion, S02-B relative momentum, conflict handling | Not started |

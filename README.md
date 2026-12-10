@@ -13,8 +13,8 @@ listed futures and spot benchmarks.
 
 | Stage | Scope | Status |
 |---|---|---|
-| 00 / 00.1 / 00.2 | Project initialization + audit remediation + final corrections | Implemented, CI green — awaiting final independent verification |
-| 01–12 | See [ROADMAP.md](ROADMAP.md) | Not started |
+| 00 / 00.1 / 00.2 | Project initialization + audit remediation + final corrections | **Closed** — independent audit PASS, merged (PR #1), v0.1.0 |
+| 01–12 | See [ROADMAP.md](ROADMAP.md) | Not started — Stage 01 awaits owner decisions (OI-001, OI-002, OI-020) and gates G1–G7 |
 
 No strategy logic, market data adapters or calculations exist yet.
 

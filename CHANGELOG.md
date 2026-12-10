@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Stage 00 closure documentation (acceptance report, README, ROADMAP, OPEN_ISSUES).
+
+## [0.1.0] — 2026-12-09 — Stage 00 closed
+
+Independent final audit of `233bdb4`: PASS. Merged via PR #1 (merge commit `e29dc86`);
+post-merge CI run 48465122260 successful. Includes Stage 00, 00.1 and 00.2 below.
+
 ### Security — Stage 00.2 final audit corrections
 - AUD-001-R1: `FrozenDict` backing store is a `MappingProxyType` over a private copy;
   values deep-frozen; `copy`/`deepcopy` return the same immutable object; the strategy
@@ -43,7 +51,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 ### Changed
 - Stage 00 acceptance report and OPEN_ISSUES updated with actual GitHub Actions results (CI, Docker build, smoke tests passed); OI-012 and OI-013 resolved.
 
-## [0.1.0] — Stage 00: Project Initialization (pending owner acceptance)
+### Stage 00 — Project Initialization
 
 ### Added
 - Approved modular project structure (`src/quantum_hedge/*`, `config/`, `tests/*`, `docs/*`).

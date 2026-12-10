@@ -51,3 +51,11 @@ Severity: **BLOCKER** (blocks the named stage), **HIGH**, **MEDIUM**, **LOW**.
 | ID | Issue | Needed by | Severity | Status / proposal |
 |---|---|---|---|---|
 | OI-027 | AUD-002-R1 threat model: the configuration directory and its parent directories are trusted and application-owned. Race-free opening (dir fd + `O_NOFOLLOW` per component, `fstat` regular-file and single-link checks) protects against link swaps inside it; it does not defend against an attacker who can already write to the trusted directory's parents or run as the application user. | — | LOW | Documented and enforced (fail closed on platforms without `O_NOFOLLOW`/`dir_fd`). Keep `config/` read-only in deployment. |
+
+## Raised at Stage 00 closure
+
+| ID | Issue | Needed by | Severity | Status / proposal |
+|---|---|---|---|---|
+| OI-028 | Annotated tag `v0.1.0` on `e29dc86` could not be pushed from the development session: its git proxy refuses tag pushes (HTTP 403). | Now | LOW | **Owner action:** create the tag in GitHub (Releases → new release, tag `v0.1.0`, target `e29dc86`) or run `git tag -a v0.1.0 e29dc8654ed9bd2bdedf8e8855d3090c4dc612fb -m "QUANTUM HEDGE AI v0.1.0 - Stage 00"` and `git push origin v0.1.0`. |
+| OI-029 | First Dependabot PRs: #2 checkout 4.4.0→7.0.1, #3 setup-uv 6.8.0→10.4.2, #4 upload-artifact 4.6.2→7.0.2 (CI green, major versions); #5 python 3.12→3.13 (CI fails — conflicts with the approved Python 3.12 requirement); #6/#7 uv 0.11.32→0.13.13 (CI fails — each bumps only one of the three places the uv version is pinned). | Owner review | MEDIUM | Nothing merged. Proposals: review #2–#4 individually; close #5 and add a Dependabot `ignore` rule for Python minor/major updates of the base image; replace #6/#7 with one coordinated uv update (pyproject `required-version`, CI `UV_VERSION`, `docker/uv-requirements.txt`). Config changes require owner approval. |
+| OI-030 | `main` has no branch protection. | Before Stage 01 | MEDIUM | **Recommended owner setting:** protect `main`; require PRs with owner approval; require status checks *Lint, types, tests, config & security checks*, *Secret and dependency vulnerability scanning*, *Docker build and smoke test*; disallow force pushes and deletions. Not changed by the developer. |

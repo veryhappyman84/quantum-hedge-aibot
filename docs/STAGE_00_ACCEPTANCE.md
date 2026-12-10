@@ -1,5 +1,29 @@
 # Stage 00 — Acceptance Report
 
+## Stage 00 closure (final)
+
+| Item | Value |
+|---|---|
+| Final independent audit | Commit `233bdb4da55aae14c26c089668f2f456ae56f4ac` — **PASS, approved for merge** |
+| Merge | PR #1 merged into `main` with a standard merge commit `e29dc8654ed9bd2bdedf8e8855d3090c4dc612fb` (parents `0c91a9b`, `233bdb4`); history preserved, no force push |
+| Pre-merge checks | PR head exactly `233bdb4`; all 6 check runs successful; `mergeable_state: clean` |
+| Post-merge CI on `main` | [push run 48465122260](https://github.com/veryhappyman84/quantum-hedge-aibot/actions/runs/48465122260) — **success**: 515 passed, coverage 99.92 %, 63 security tests, Gitleaks no leaks (8 commits), pip-audit no known vulnerabilities, Docker build + smoke tests (negative test exit code 2) |
+| Version tag | `v0.1.0` (annotated) created on `e29dc86`. Publishing it from the development session was refused by the session's git proxy (HTTP 403 on tag push); the owner publishes it (see OI-028) |
+| Status | **STAGE 00 CLOSED** — Stage 01 not started |
+
+Audit trail: Stage 00 (`docs/STAGE_00_ACCEPTANCE.md`, this file) → independent audit
+CONDITIONAL PASS → Stage 00.1 (`docs/STAGE_00_1_AUDIT_REMEDIATION.md`) → re-audit →
+Stage 00.2 (`docs/STAGE_00_2_FINAL_AUDIT.md`) → final audit PASS → merge.
+
+Conditions carried into Stage 01: owner decisions on OI-001, OI-002, OI-020 before any
+provider integration; OI-021 / ADR-0006 gates G1–G7 before any real market data
+ingestion; RESEARCH_ONLY; no real trading, broker execution interfaces, paid
+subscriptions or automatic merging.
+
+---
+
+## Original Stage 00 report
+
 | Item | Value |
 |---|---|
 | Project | QUANTUM HEDGE AI (`quantum-hedge-aibot`) |
