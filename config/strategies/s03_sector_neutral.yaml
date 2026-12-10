@@ -1,0 +1,27 @@
+# S03 - Sector Neutral Statistical Arbitrage. Source: Technical Specification v1.0, section 7.
+# Provisional research hypotheses.
+config_version: "0.1.0"
+strategy_id: S03
+mode: RESEARCH_ONLY
+market: SPY
+orthogonalize_sector: true
+leave_one_out_sector_basket: true
+require_point_in_time_weights: true
+regression_sessions: 252
+minimum_observations: 200
+max_vif: 5.0
+max_condition_number: 100
+robust_standard_errors: true
+residual_window: 20
+zscore_window: 60
+entry_z: 2.0
+exit_z: 0.5
+invalidation_z: 3.5
+max_holding_sessions: 20
+earnings_blackout_sessions: 2
+basket:
+  minimum_long_candidates: 5
+  minimum_short_candidates: 5
+  maximum_single_name_weight: 0.10
+  maximum_market_beta: 0.05
+  maximum_sector_net_exposure: 0.05

@@ -1,0 +1,17 @@
+# Backtesting laboratory. Source: Technical Specification v1.0, section 12.
+config_version: "0.1.0"
+preferred_history_years: 10
+minimum_history_years: 3
+training_sessions: 504
+validation_sessions: 126
+test_sessions: 63
+step_sessions: 63
+purge_overlapping_labels: true
+embargo_sessions: 20
+final_holdout_sessions: 252
+allow_holdout_optimization: false
+fill: next_eligible_bar
+cost_stress_multipliers: [1, 2, 3, 5]
+bootstrap_method: block_bootstrap
+bootstrap_simulations: 10000
+random_seed: 42

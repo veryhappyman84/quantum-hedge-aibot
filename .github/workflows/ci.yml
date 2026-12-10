@@ -1,0 +1,185 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "stage/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# AUD-007: every external action is pinned to a full commit SHA (release tag in comment).
+# SHAs were resolved with `git ls-remote --tags` against the official repositories.
+
+env:
+  UV_VERSION: "0.11.32"
+  PYTHON_VERSION: "3.12"
+  QH_ENVIRONMENT: ci
+  GITLEAKS_VERSION: "8.30.1"
+  # sha256 of gitleaks_8.30.1_linux_x64.tar.gz from the official release checksums file
+  # https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+  PIP_AUDIT_VERSION: "2.10.1"
+
+jobs:
+  quality:
+    name: Lint, types, tests, config & security checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: Install Python ${{ env.PYTHON_VERSION }}
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Verify lockfile is up to date
+        run: uv lock --check
+
+      - name: Reproducible install from uv.lock
+        run: uv sync --locked
+
+      - name: Ruff lint
+        run: uv run ruff check . --output-format=github
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Mypy (strict)
+        run: uv run mypy
+
+      - name: Pytest with coverage
+        run: >
+          uv run pytest
+          --cov --cov-report=term-missing --cov-report=xml
+          --junitxml=pytest-report.xml
+
+      - name: Configuration validation
+        run: uv run quantum-hedge validate-config
+
+      - name: Security restrictions (dedicated run)
+        run: uv run pytest tests/security -q
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-reports
+          path: |
+            coverage.xml
+            pytest-report.xml
+          if-no-files-found: warn
+
+  security-scan:
+    name: Secret and dependency vulnerability scanning
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # full history for the secret scan (AUD-011)
+          persist-credentials: false
+
+      - name: Install Gitleaks ${{ env.GITLEAKS_VERSION }} (checksum-verified)
+        run: |
+          set -euo pipefail
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" version
+
+      - name: Gitleaks - full Git history (findings redacted)
+        run: >
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --exit-code 1
+          --log-opts="--all" .
+
+      - name: Gitleaks - working tree files (findings redacted)
+        run: '"$RUNNER_TEMP/gitleaks" dir --redact --no-banner --exit-code 1 .'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: pip-audit ${{ env.PIP_AUDIT_VERSION }} - production and development dependencies
+        run: |
+          set -euo pipefail
+          uv python install "${PYTHON_VERSION}"
+          uv export --frozen --all-groups --no-emit-project \
+            --format requirements-txt -o "$RUNNER_TEMP/requirements-all.txt"
+          uvx --python "${PYTHON_VERSION}" "pip-audit==${PIP_AUDIT_VERSION}" \
+            --requirement "$RUNNER_TEMP/requirements-all.txt" \
+            --require-hashes --disable-pip --strict --progress-spinner off
+
+  docker:
+    name: Docker build and smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: [quality, security-scan]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker build --pull -t quantum-hedge-aibot:ci .
+
+      - name: Smoke test - configuration validates in RESEARCH_ONLY mode
+        run: |
+          set -euo pipefail
+          output="$(docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true quantum-hedge-aibot:ci)"
+          echo "$output"
+          echo "$output" | python3 -c '
+          import json, sys
+          s = json.load(sys.stdin)
+          assert s["status"] == "OK", s
+          assert s["mode"] == "RESEARCH_ONLY", s
+          assert s["execution_available"] is False, s
+          for flag in ("live_trading_enabled", "order_submission_enabled",
+                       "broker_trading_enabled", "real_money_enabled"):
+              assert s[flag] is False, flag
+          assert len(s["strategies"]) == 5, s
+          print("smoke test passed")
+          '
+
+      - name: Smoke test - Python 3.12 runtime, non-root user
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --entrypoint python quantum-hedge-aibot:ci -c \
+            'import os, platform, sys; assert sys.version_info[:2] == (3, 12), sys.version; assert os.getuid() == 10001, os.getuid(); assert platform.machine() == "x86_64"; print("python", sys.version.split()[0], "uid", os.getuid(), platform.machine())'
+
+      - name: Smoke test - forbidden environment override is rejected precisely (AUD-013)
+        run: |
+          set -uo pipefail
+          set +e # the container is expected to fail; capture its exit code instead of aborting
+          docker run --rm --network none -e QH_LIVE_TRADING_ENABLED=true quantum-hedge-aibot:ci \
+            >"$RUNNER_TEMP/neg.out" 2>"$RUNNER_TEMP/neg.err"
+          code=$?
+          set -e
+          echo "exit code: $code"
+          cat "$RUNNER_TEMP/neg.err"
+          test "$code" -eq 2 || { echo "expected exit code 2, got $code" >&2; exit 1; }
+          test ! -s "$RUNNER_TEMP/neg.out" || { echo "unexpected stdout (success output)" >&2; exit 1; }
+          python3 - "$RUNNER_TEMP/neg.err" <<'PY'
+          import json, sys
+          err = json.load(open(sys.argv[1], encoding="utf-8"))
+          assert err["status"] == "ERROR", err
+          assert "QH_LIVE_TRADING_ENABLED" in err["error"], err
+          assert "not permitted" in err["error"], err
+          assert '"status": "OK"' not in json.dumps(err), err
+          print("negative smoke test passed")
+          PY

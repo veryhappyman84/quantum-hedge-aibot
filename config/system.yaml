@@ -1,0 +1,26 @@
+# QUANTUM HEDGE AI - system configuration
+# Source: Technical Specification v1.0, section 2.
+# config_version must equal project.version. Execution flags can never be enabled.
+config_version: "0.1.0"
+project:
+  name: QUANTUM HEDGE AI
+  version: "0.1.0"
+  mode: RESEARCH_ONLY
+  timezone: America/New_York
+  storage_timezone: UTC
+  base_currency: USD
+portfolio:
+  initial_virtual_nav: 500000
+  real_money_enabled: false
+execution:
+  live_trading_enabled: false
+  order_submission_enabled: false
+  broker_trading_enabled: false
+data:
+  allow_synthetic_test_fixtures: true
+  allow_synthetic_production_data: false
+  require_data_provenance: true
+security:
+  fail_closed: true
+  audit_logging: true
+  allow_ai_risk_modification: false

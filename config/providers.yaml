@@ -1,0 +1,64 @@
+# Market data provider candidates. Source: Technical Specification v1.0, section 3.
+# Stage 00: no provider is selected, enabled, verified or paid for.
+# Access is READ_ONLY. Broker trading permissions are never requested.
+config_version: "0.1.0"
+allow_paid_providers: false
+allow_broker_trading_api: false
+allow_silent_synthetic_substitution: false
+candidates:
+  - provider_id: ibkr_read_only
+    display_name: Interactive Brokers (read-only market data)
+    categories: [market_data, reference_data]
+    status: CANDIDATE_NOT_SELECTED
+    access: READ_ONLY
+    enabled: false
+    paid_subscription_connected: false
+    trading_permissions: false
+  - provider_id: databento
+    display_name: Databento
+    categories: [market_data, exchange_data]
+    status: CANDIDATE_NOT_SELECTED
+    access: READ_ONLY
+    enabled: false
+    paid_subscription_connected: false
+    trading_permissions: false
+  - provider_id: thetadata
+    display_name: ThetaData
+    categories: [market_data]
+    status: CANDIDATE_NOT_SELECTED
+    access: READ_ONLY
+    enabled: false
+    paid_subscription_connected: false
+    trading_permissions: false
+  - provider_id: fred
+    display_name: FRED (Federal Reserve Economic Data)
+    categories: [macro_data]
+    status: CANDIDATE_NOT_SELECTED
+    access: READ_ONLY
+    enabled: false
+    paid_subscription_connected: false
+    trading_permissions: false
+  - provider_id: sec_edgar
+    display_name: SEC EDGAR
+    categories: [fundamental_data, reference_data]
+    status: CANDIDATE_NOT_SELECTED
+    access: READ_ONLY
+    enabled: false
+    paid_subscription_connected: false
+    trading_permissions: false
+  - provider_id: exchange_data
+    display_name: Exchange-published data (CME Group, ICE US, CFE)
+    categories: [exchange_data, reference_data]
+    status: CANDIDATE_NOT_SELECTED
+    access: READ_ONLY
+    enabled: false
+    paid_subscription_connected: false
+    trading_permissions: false
+  - provider_id: crypto_spot_feeds
+    display_name: Crypto spot feeds (to be specified)
+    categories: [market_data]
+    status: CANDIDATE_NOT_SELECTED
+    access: READ_ONLY
+    enabled: false
+    paid_subscription_connected: false
+    trading_permissions: false

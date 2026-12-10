@@ -1,0 +1,32 @@
+# Opportunity ranking. Source: Technical Specification v1.0, section 10.
+# Preliminary weights in percent (sum = 100), ordered as `components`.
+# The score is NOT a probability of profit. Hard filters override the score.
+config_version: "0.1.0"
+components:
+  - statistical_quality
+  - stability
+  - signal_strength
+  - liquidity_costs
+  - out_of_sample
+  - regime
+  - fundamental_basis
+profiles:
+  S01: [25, 20, 15, 15, 15, 5, 5]
+  S02-A: [20, 20, 20, 15, 15, 5, 5]
+  S03: [20, 20, 15, 15, 15, 10, 5]
+  S04-statistical: [20, 15, 15, 15, 15, 10, 10]
+  S05: [0, 15, 10, 25, 10, 0, 40]
+pending_profiles:
+  - profile: S02-B
+    status: PENDING_OWNER_APPROVAL
+    note: Relative momentum ranking profile must be specified and approved before implementation.
+  - profile: S04-seasonal
+    status: PENDING_OWNER_APPROVAL
+    note: Calendar-spread seasonal ranking profile must be specified and approved before implementation.
+tiers:
+  exceptional: 90
+  high: 80
+  qualified: 70
+  watch: 60
+missing_score_policy: EXPLICIT_NULL_NO_RENORMALIZATION
+hard_filters_override_score: true

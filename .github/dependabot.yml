@@ -1,0 +1,53 @@
+# Dependabot (OI-022, approved in Stage 00.2).
+# Dependabot only OPENS pull requests. Every update must pass the complete CI suite
+# (lint, mypy, tests, secret + vulnerability scanning, Docker build and smoke tests) and
+# requires explicit owner approval before merge. Automatic merging is NOT enabled and
+# must not be added (enforced by tests/security/test_dependabot.py).
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "main"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "github-actions"]
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: "docker"
+    directory: "/"
+    target-branch: "main"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    labels: ["dependencies", "docker"]
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: "uv"
+    directory: "/"
+    target-branch: "main"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "python"]
+    commit-message:
+      prefix: "chore(deps)"
+
+  # Hash-pinned uv bootstrap used by the Docker build. Its version must stay equal to
+  # [tool.uv] required-version and CI UV_VERSION; tests/security/test_supply_chain.py
+  # fails CI if a bump here is not mirrored there.
+  - package-ecosystem: "pip"
+    directory: "/docker"
+    target-branch: "main"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 2
+    labels: ["dependencies", "docker"]
+    commit-message:
+      prefix: "chore(deps)"

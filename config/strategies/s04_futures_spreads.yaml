@@ -1,0 +1,31 @@
+# S04 - Futures Spread Research (S04-A intermarket, S04-B calendar, S04-C treasury curve).
+# Source: Technical Specification v1.0, section 8. Contract specs require verification.
+config_version: "0.1.0"
+strategy_id: S04
+mode: RESEARCH_ONLY
+intermarket:
+  pairs: [[ES, NQ], [ES, RTY], [ES, YM], [GC, SI], [GC, HG], [CL, NG], [CL, RB], [CL, HO], [ZW, ZC], [ZC, ZS], [ZW, ZS], [6E, 6B], [6E, 6J], [BTC, ETH]]
+  formation_sessions: 252
+  correlation_window: 60
+  min_correlation: 0.70
+  max_cointegration_pvalue: 0.05
+  zscore_window: 60
+  entry_z: 2.0
+  exit_z: 0.5
+  invalidation_z: 3.5
+calendar:
+  roots: [CL, NG, GC, SI, ZW, ZC, ZS, CC, KC, SB]
+  contract_pairs: [[M1, M2], [M1, M3], [M2, M3], [M1, M6]]
+  minimum_seasonal_years: 5
+  preferred_seasonal_years: 10
+treasury:
+  pairs: [[ZT, ZF], [ZF, ZN], [ZT, ZN], [ZN, ZB], [ZB, UB]]
+contract_policy:
+  min_days_before_expiry: 10
+  min_days_before_first_notice: 10
+  roll_method: volume_open_interest
+  allow_physical_delivery: false
+  require_verified_multiplier: true
+  require_verified_tick_value: true
+  use_actual_contracts: true
+  use_continuous_prices_for_pnl: false

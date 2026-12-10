@@ -1,0 +1,19 @@
+# S05 - Spot-Futures Basis Arbitrage. Source: Technical Specification v1.0, section 9.
+# Daily observations are INDICATIVE_ONLY. No execution of any kind.
+config_version: "0.1.0"
+strategy_id: S05
+mode: RESEARCH_ONLY
+models: [equity_index_carry, commodity_carry, fx_carry, crypto_basis]
+max_quote_skew_seconds: 2
+max_quote_age_seconds: 5
+min_days_to_expiry: 7
+max_days_to_expiry: 365
+require_bid_ask: true
+allow_daily_indicative_basis: true
+allow_etf_proxy: true
+label_proxy_as_non_exact: true
+min_net_edge_bps: 10
+require_positive_stressed_edge: true
+require_short_availability_for_reverse: true
+allow_physical_delivery: false
+perpetual_funding_enabled: false

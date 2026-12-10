@@ -1,0 +1,30 @@
+# Research universe seeds. Source: Technical Specification v1.0, sections 5, 6, 8.
+# All symbols are UNVERIFIED seeds and require instrument-registry verification (Stage 01).
+# Sector classifications and ticker availability may change.
+config_version: "0.1.0"
+verification_status: UNVERIFIED
+market_benchmark: SPY
+sectors:
+  technology: {benchmark: XLK, seed_pairs: [[NVDA, AMD], [MSFT, ORCL], [AAPL, MSFT]]}
+  financials: {benchmark: XLF, seed_pairs: [[JPM, BAC], [GS, MS], [V, MA]]}
+  energy: {benchmark: XLE, seed_pairs: [[XOM, CVX], [COP, EOG], [SLB, HAL]]}
+  healthcare: {benchmark: XLV, seed_pairs: [[MRK, PFE], [ABBV, AMGN], [UNH, ELV]]}
+  consumer_staples: {benchmark: XLP, seed_pairs: [[KO, PEP], [PG, CL], [WMT, COST]]}
+  consumer_discretionary: {benchmark: XLY, seed_pairs: [[HD, LOW], [GM, F], [NKE, LULU]]}
+  industrials: {benchmark: XLI, seed_pairs: [[CAT, DE], [UPS, FDX], [UNP, CSX]]}
+  communication_services: {benchmark: XLC, seed_pairs: [[T, VZ], [META, GOOGL], [NFLX, DIS]]}
+  materials: {benchmark: XLB, seed_pairs: [[NEM, AEM], [NUE, STLD], [DOW, LYB]]}
+  utilities: {benchmark: XLU, seed_pairs: [[NEE, DUK], [SO, D], [AEP, EXC]]}
+  real_estate: {benchmark: XLRE, seed_pairs: [[PLD, FR], [O, NNN], [SPG, MAC]]}
+index_etfs: [QQQ, IWM, DIA, RSP]
+industry_etfs: [SMH, SOXX, KRE, XBI, XRT, XOP, ITB, IYT]
+futures_roots:
+  equity: [ES, NQ, RTY, YM, MES, MNQ, M2K, MYM]
+  metals: [GC, SI, HG, MGC]
+  energy: [CL, NG, RB, HO, MCL]
+  agriculture: [ZW, ZC, ZS, ZM, ZL]
+  softs: [CC, KC, SB, CT]
+  treasury: [ZT, ZF, ZN, ZB, UB]
+  fx: [6E, 6B, 6J, 6A, 6C]
+  volatility: [VX]
+  crypto: [BTC, MBT, ETH, MET]
